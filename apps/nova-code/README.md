@@ -1,0 +1,3 @@
+# NovaCode
+
+NOVA application scaffold.

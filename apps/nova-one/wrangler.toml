@@ -1,0 +1,21 @@
+name = "nova-one"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaOne"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-one-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaOne Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"

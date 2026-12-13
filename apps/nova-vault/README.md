@@ -1,0 +1,3 @@
+# NovaVault
+
+NOVA application scaffold.

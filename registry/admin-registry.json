@@ -1,0 +1,133 @@
+{
+  "contact_email": "thebigbadwolf669@gmail.com",
+  "entries": [
+    {
+      "product": "NovaOne",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaCloud",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaFlow",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaVault",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaIdentity",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaHub",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaTest",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaForge",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaFleet",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaCode",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaSweep",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaIQ",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaGraph",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaBook",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "BidWorld Nexus",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    },
+    {
+      "product": "NovaEvents",
+      "domain": "",
+      "admin_url": "",
+      "username": "",
+      "mfa": "not_configured",
+      "deployment": "not_deployed"
+    }
+  ]
+}

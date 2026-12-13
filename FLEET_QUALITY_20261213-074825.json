@@ -1,0 +1,263 @@
+{
+  "generated": "2026-12-13T07:51:44.399415",
+  "workspace": "/Downloads/nova-fleet",
+  "apps_scanned": 16,
+  "results": [
+    {
+      "app": "bidworld-nexus",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (35.288249ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 133.878744\n\nnpm notice run bidworld-nexus@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run bidworld-nexus@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.72 KiB / gzip: 1.08 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"BidWorld Nexus\")                       Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run bidworld-nexus@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-book",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (37.438883ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 143.001628\n\nnpm notice run nova-book@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-book@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaBook\")                             Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-book@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-cloud",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (33.351888ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 136.730021\n\nnpm notice run nova-cloud@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-cloud@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaCloud\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-cloud@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-code",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (33.882528ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 139.129232\n\nnpm notice run nova-code@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-code@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaCode\")                             Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-code@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-events",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (38.659749ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 175.526815\n\nnpm notice run nova-events@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-events@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaEvents\")                           Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-events@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-fleet",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 13s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (36.61145ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 136.141072\n\nnpm notice run nova-fleet@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-fleet@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaFleet\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-fleet@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-flow",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (41.644043ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 149.337809\n\nnpm notice run nova-flow@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-flow@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaFlow\")                             Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-flow@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-forge",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (36.920085ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 132.476197\n\nnpm notice run nova-forge@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-forge@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaForge\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-forge@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-graph",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 10s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (41.420126ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 170.198283\n\nnpm notice run nova-graph@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-graph@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaGraph\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-graph@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-hub",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (42.371256ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 175.297404\n\nnpm notice run nova-hub@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-hub@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaHub\")                              Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-hub@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-identity",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (40.250977ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 154.415853\n\nnpm notice run nova-identity@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-identity@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.72 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaIdentity\")                         Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-identity@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-iq",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (41.153117ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 170.557089\n\nnpm notice run nova-iq@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-iq@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.69 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaIQ\")                               Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-iq@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-one",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (42.814128ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 162.8962\n\nnpm notice run nova-one@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-one@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaOne\")                              Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-one@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-sweep",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (52.689412ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 174.542562\n\nnpm notice run nova-sweep@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-sweep@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaSweep\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-sweep@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-test",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 9s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (40.297038ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 162.477783\n\nnpm notice run nova-test@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-test@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.70 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaTest\")                             Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-test@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    },
+    {
+      "app": "nova-vault",
+      "install": "PASS",
+      "test": "PASS",
+      "build": "PASS",
+      "wrangler": "PASS",
+      "frontend_findings": [
+        "No static HTML files discovered; inspect framework routes."
+      ],
+      "logs": [
+        "INSTALL:\n\nadded 80 packages in 8s\n\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn install-scripts 2 packages had install scripts blocked because they are not covered by allowScripts:\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   workerd@1.20261208.1 (postinstall: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.\n",
+        "TEST:\n\u2714 Worker runtime is available (40.164917ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 150.494344\n\nnpm notice run nova-vault@1.0.0 test\nnpm notice run node --test\n",
+        "BUILD:\n\nnpm notice run nova-vault@1.0.0 build\nnpm notice run node --check src/index.js\n",
+        "WRANGLER DRY RUN:\n\n \u26c5\ufe0f wrangler 4.173.1\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 2.71 KiB / gzip: 1.07 KiB\nYour Worker has access to the following bindings:\nBinding                                               Resource                  \nenv.EMAIL (thebigbadwolf669@gmail.com)                Send Email                \nenv.APP_NAME (\"NovaVault\")                            Environment Variable      \nenv.CONTACT_EMAIL (\"thebigbadwolf669@gmail.com\")      Environment Variable      \n\n--dry-run: exiting now.\n\nnpm notice run nova-vault@1.0.0 npx\nnpm notice run 'wrangler' deploy --dry-run\n\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mMultiple environments are defined in the Wrangler configuration file, but no target environment was specified for the deploy command.\u001b[0m\n\n  To avoid unintentional changes to the wrong environment, it is recommended to explicitly specify the target environment using the `-e|--env` flag or CLOUDFLARE_ENV env variable.\n  If your intention is to use the top-level environment of your configuration simply pass an empty string to the flag to target such environment. For example `--env=\"\"`.\n\n\n"
+      ]
+    }
+  ]
+}

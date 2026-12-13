@@ -1,0 +1,3 @@
+# NovaBook
+
+NOVA application scaffold.

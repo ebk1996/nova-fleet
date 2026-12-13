@@ -1,0 +1,112 @@
+
+=================================================================
+APP: bidworld-nexus
+PACKAGE: bidworld-nexus
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-book
+PACKAGE: nova-book
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-cloud
+PACKAGE: nova-cloud
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-code
+PACKAGE: nova-code
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-events
+PACKAGE: nova-events
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-fleet
+PACKAGE: nova-fleet
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-flow
+PACKAGE: nova-flow
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-forge
+PACKAGE: nova-forge
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-graph
+PACKAGE: nova-graph
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-hub
+PACKAGE: nova-hub
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-identity
+PACKAGE: nova-identity
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-iq
+PACKAGE: nova-iq
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-one
+PACKAGE: nova-one
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-sweep
+PACKAGE: nova-sweep
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-test
+PACKAGE: nova-test
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js
+
+=================================================================
+APP: nova-vault
+PACKAGE: nova-vault
+SCRIPTS: {"build": "node --check src/index.js", "test": "node --test", "deploy:preview": "wrangler deploy --env preview"}
+FILE: src/index.js
+FILE: test/basic.test.js

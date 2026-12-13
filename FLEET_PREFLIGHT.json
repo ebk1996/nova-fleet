@@ -1,0 +1,210 @@
+[
+  {
+    "app": "bidworld-nexus",
+    "package": "bidworld-nexus",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-book",
+    "package": "nova-book",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-cloud",
+    "package": "nova-cloud",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-code",
+    "package": "nova-code",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-events",
+    "package": "nova-events",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-fleet",
+    "package": "nova-fleet",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-flow",
+    "package": "nova-flow",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-forge",
+    "package": "nova-forge",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-graph",
+    "package": "nova-graph",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-hub",
+    "package": "nova-hub",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-identity",
+    "package": "nova-identity",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-iq",
+    "package": "nova-iq",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-one",
+    "package": "nova-one",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-sweep",
+    "package": "nova-sweep",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-test",
+    "package": "nova-test",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  },
+  {
+    "app": "nova-vault",
+    "package": "nova-vault",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    },
+    "wrangler_configs": [
+      "wrangler.toml"
+    ],
+    "build": "FAIL (1)"
+  }
+]

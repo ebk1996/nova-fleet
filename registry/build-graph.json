@@ -1,0 +1,150 @@
+{
+  "generated": "2026-12-13T06:16:41.231461+00:00",
+  "production_auto_deploy": false,
+  "build_order": [
+    "nova-one",
+    "nova-cloud",
+    "nova-flow",
+    "nova-vault",
+    "nova-identity",
+    "nova-hub",
+    "nova-test",
+    "nova-forge",
+    "nova-fleet",
+    "nova-code",
+    "nova-sweep",
+    "nova-iq",
+    "nova-graph",
+    "nova-book",
+    "bidworld-nexus",
+    "nova-events"
+  ],
+  "products": [
+    {
+      "slug": "nova-one",
+      "name": "NovaOne",
+      "dependencies": []
+    },
+    {
+      "slug": "nova-cloud",
+      "name": "NovaCloud",
+      "dependencies": [
+        "nova-one"
+      ]
+    },
+    {
+      "slug": "nova-flow",
+      "name": "NovaFlow",
+      "dependencies": [
+        "nova-one"
+      ]
+    },
+    {
+      "slug": "nova-vault",
+      "name": "NovaVault",
+      "dependencies": [
+        "nova-one",
+        "nova-cloud"
+      ]
+    },
+    {
+      "slug": "nova-identity",
+      "name": "NovaIdentity",
+      "dependencies": [
+        "nova-one"
+      ]
+    },
+    {
+      "slug": "nova-hub",
+      "name": "NovaHub",
+      "dependencies": [
+        "nova-one",
+        "nova-identity"
+      ]
+    },
+    {
+      "slug": "nova-test",
+      "name": "NovaTest",
+      "dependencies": [
+        "nova-one"
+      ]
+    },
+    {
+      "slug": "nova-forge",
+      "name": "NovaForge",
+      "dependencies": [
+        "nova-one",
+        "nova-flow",
+        "nova-test"
+      ]
+    },
+    {
+      "slug": "nova-fleet",
+      "name": "NovaFleet",
+      "dependencies": [
+        "nova-one",
+        "nova-cloud",
+        "nova-test"
+      ]
+    },
+    {
+      "slug": "nova-code",
+      "name": "NovaCode",
+      "dependencies": [
+        "nova-one",
+        "nova-forge"
+      ]
+    },
+    {
+      "slug": "nova-sweep",
+      "name": "NovaSweep",
+      "dependencies": [
+        "nova-one",
+        "nova-vault"
+      ]
+    },
+    {
+      "slug": "nova-iq",
+      "name": "NovaIQ",
+      "dependencies": [
+        "nova-one",
+        "nova-vault"
+      ]
+    },
+    {
+      "slug": "nova-graph",
+      "name": "NovaGraph",
+      "dependencies": [
+        "nova-one",
+        "nova-cloud"
+      ]
+    },
+    {
+      "slug": "nova-book",
+      "name": "NovaBook",
+      "dependencies": [
+        "nova-one",
+        "nova-identity",
+        "nova-vault"
+      ]
+    },
+    {
+      "slug": "bidworld-nexus",
+      "name": "BidWorld Nexus",
+      "dependencies": [
+        "nova-one",
+        "nova-identity",
+        "nova-hub"
+      ]
+    },
+    {
+      "slug": "nova-events",
+      "name": "NovaEvents",
+      "dependencies": [
+        "nova-one",
+        "nova-identity",
+        "nova-hub"
+      ]
+    }
+  ]
+}

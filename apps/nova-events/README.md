@@ -1,0 +1,3 @@
+# NovaEvents
+
+NOVA application scaffold.

@@ -1,0 +1,2144 @@
+
+===========================================================================
+APPLICATION: bidworld-nexus
+
+--- package.json ---
+{
+  "name": "bidworld-nexus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "bidworld-nexus"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "BidWorld Nexus"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "bidworld-nexus-preview"
+
+[env.preview.vars]
+APP_NAME = "BidWorld Nexus Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2661 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "bidworld-nexus",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${bidworld-nexus}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${bidworld-nexus}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "BidWorld Nexus",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-book
+
+--- package.json ---
+{
+  "name": "nova-book",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-book"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaBook"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-book-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaBook Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2640 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-book",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-book}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-book}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaBook",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-cloud
+
+--- package.json ---
+{
+  "name": "nova-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-cloud"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaCloud"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-cloud-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaCloud Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-cloud",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-cloud}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-cloud}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaCloud",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-code
+
+--- package.json ---
+{
+  "name": "nova-code",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-code"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaCode"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-code-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaCode Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2640 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-code",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-code}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-code}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaCode",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-events
+
+--- package.json ---
+{
+  "name": "nova-events",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-events"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaEvents"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-events-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaEvents Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2648 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-events",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-events}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-events}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaEvents",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-fleet
+
+--- package.json ---
+{
+  "name": "nova-fleet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-fleet"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaFleet"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-fleet-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaFleet Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-fleet",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-fleet}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-fleet}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaFleet",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-flow
+
+--- package.json ---
+{
+  "name": "nova-flow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-flow"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaFlow"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-flow-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaFlow Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2640 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-flow",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-flow}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-flow}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaFlow",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-forge
+
+--- package.json ---
+{
+  "name": "nova-forge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-forge"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaForge"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-forge-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaForge Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-forge",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-forge}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-forge}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaForge",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-graph
+
+--- package.json ---
+{
+  "name": "nova-graph",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-graph"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaGraph"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-graph-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaGraph Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-graph",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-graph}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-graph}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaGraph",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-hub
+
+--- package.json ---
+{
+  "name": "nova-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-hub"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaHub"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-hub-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaHub Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2636 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-hub",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-hub}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-hub}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaHub",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-identity
+
+--- package.json ---
+{
+  "name": "nova-identity",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-identity"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaIdentity"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-identity-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaIdentity Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2656 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-identity",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-identity}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-identity}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaIdentity",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-iq
+
+--- package.json ---
+{
+  "name": "nova-iq",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-iq"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaIQ"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-iq-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaIQ Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2632 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-iq",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-iq}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-iq}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaIQ",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-one
+
+--- package.json ---
+{
+  "name": "nova-one",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-one"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaOne"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-one-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaOne Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2636 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-one",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-one}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-one}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaOne",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-sweep
+
+--- package.json ---
+{
+  "name": "nova-sweep",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-sweep"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaSweep"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-sweep-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaSweep Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-sweep",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-sweep}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-sweep}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaSweep",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-test
+
+--- package.json ---
+{
+  "name": "nova-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-test"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaTest"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-test-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaTest Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2640 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-test",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-test}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-test}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaTest",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};
+
+===========================================================================
+APPLICATION: nova-vault
+
+--- package.json ---
+{
+  "name": "nova-vault",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node --check src/index.js",
+    "test": "node --test",
+    "deploy:preview": "wrangler deploy --env preview"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
+
+--- wrangler.toml ---
+name = "nova-vault"
+workers_dev = true
+main = "src/index.js"
+compatibility_date = "2026-12-12"
+
+[vars]
+APP_NAME = "NovaVault"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+[env.preview]
+name = "nova-vault-preview"
+
+[env.preview.vars]
+APP_NAME = "NovaVault Preview"
+CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
+
+
+# NOVA contact form: restricted recipient
+[[send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+
+--- src/index.js (2644 bytes) ---
+export\s+default: 1 matches
+async\s+fetch: 1 matches
+Response\.redirect: 0 matches
+Response\.html: 0 matches
+<html: 0 matches
+<style: 0 matches
+<body: 0 matches
+<script: 0 matches
+addEventListener: 0 matches
+pathname: 2 matches
+
+--- SOURCE PREVIEW ---
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        app: "nova-vault",
+        version: "1.0.0"
+      });
+    }
+
+        if (url.pathname === "/contact" && request.method === "POST") {
+          if (!env.EMAIL || !env.CONTACT_FROM) {
+            return Response.json({
+              ok: false,
+              message: "Email service or verified sender is not configured"
+            }, { status: 503 });
+          }
+
+          try {
+            const data = await request.json();
+            const name = String(data.name || "").trim().slice(0, 120);
+            const email = String(data.email || "").trim().slice(0, 254);
+            const subject = String(data.subject || "Website contact").trim().slice(0, 180);
+            const message = String(data.message || "").trim().slice(0, 8000);
+            const website = String(data.website || "").trim();
+
+            if (website) {
+              return Response.json({ ok: true });
+            }
+
+            if (!name || !message ||
+                !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              return Response.json({
+                ok: false, message: "Please provide a valid name, email and message."
+              }, { status: 400 });
+            }
+
+            const safe = value => value.replace(/[&<>"']/g, c => ({
+              "&": "&amp;", "<": "&lt;", ">": "&gt;",
+              '"': "&quot;", "'": "&#39;"
+            })[c]);
+
+            await env.EMAIL.send({
+              from: env.CONTACT_FROM,
+              to: "thebigbadwolf669@gmail.com",
+              replyTo: email,
+              subject: `[NOVA Contact] ${subject}`,
+              text: `Application: ${nova-vault}
+    Name: ${name}
+    Email: ${email}
+
+    ${message}`,
+              html: `<h2>New contact message</h2>
+                <p><b>Application:</b> ${nova-vault}</p>
+                <p><b>Name:</b> ${safe(name)}</p>
+                <p><b>Email:</b> ${safe(email)}</p>
+                <p><b>Message:</b></p>
+                <p>${safe(message).replace(/\n/g, "<br>")}</p>`
+            });
+
+            return Response.json({ ok: true, message: "Message sent." });
+          } catch (error) {
+            console.error("Contact delivery failed:", error?.code || "EMAIL_ERROR");
+            return Response.json({
+              ok: false, message: "Message delivery failed. Please try again later."
+            }, { status: 503 });
+          }
+    }
+
+    return Response.json({
+      name: "NovaVault",
+      status: "scaffold",
+      health: "/health"
+    });
+  }
+};

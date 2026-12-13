@@ -1,0 +1,133 @@
+{
+  "warning": "Payout information not supplied; no banking data stored.",
+  "entries": [
+    {
+      "product": "NovaOne",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaCloud",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaFlow",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaVault",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaIdentity",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaHub",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaTest",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaForge",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaFleet",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaCode",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaSweep",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaIQ",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaGraph",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaBook",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "BidWorld Nexus",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    },
+    {
+      "product": "NovaEvents",
+      "provider": "",
+      "payee": "",
+      "currency": "",
+      "masked_destination": "",
+      "status": "not_configured"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+# NovaOne
+
+NOVA application scaffold.

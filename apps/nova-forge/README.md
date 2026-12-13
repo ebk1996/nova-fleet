@@ -1,0 +1,3 @@
+# NovaForge
+
+NOVA application scaffold.

@@ -1,0 +1,386 @@
+[
+  {
+    "app": "bidworld-nexus",
+    "package": "bidworld-nexus",
+    "worker_bytes": 2661,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "bidworld-nexus",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-book",
+    "package": "nova-book",
+    "worker_bytes": 2640,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-book",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-cloud",
+    "package": "nova-cloud",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-cloud",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-code",
+    "package": "nova-code",
+    "worker_bytes": 2640,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-code",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-events",
+    "package": "nova-events",
+    "worker_bytes": 2648,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-events",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-fleet",
+    "package": "nova-fleet",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-fleet",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-flow",
+    "package": "nova-flow",
+    "worker_bytes": 2640,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-flow",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-forge",
+    "package": "nova-forge",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-forge",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-graph",
+    "package": "nova-graph",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-graph",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-hub",
+    "package": "nova-hub",
+    "worker_bytes": 2636,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-hub",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-identity",
+    "package": "nova-identity",
+    "worker_bytes": 2656,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-identity",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-iq",
+    "package": "nova-iq",
+    "worker_bytes": 2632,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-iq",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-one",
+    "package": "nova-one",
+    "worker_bytes": 2636,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-one",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-sweep",
+    "package": "nova-sweep",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-sweep",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-test",
+    "package": "nova-test",
+    "worker_bytes": 2640,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-test",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  },
+  {
+    "app": "nova-vault",
+    "package": "nova-vault",
+    "worker_bytes": 2644,
+    "routes": [
+      "/contact",
+      "/health"
+    ],
+    "methods": [
+      "POST"
+    ],
+    "inline_html": false,
+    "asset_directories": false,
+    "email_binding": true,
+    "contact_from": true,
+    "default_scaffold": false,
+    "wrangler_name": "nova-vault",
+    "wrangler_main": "src/index.js",
+    "scripts": {
+      "build": "node --check src/index.js",
+      "test": "node --test",
+      "deploy:preview": "wrangler deploy --env preview"
+    }
+  }
+]

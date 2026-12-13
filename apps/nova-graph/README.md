@@ -1,0 +1,3 @@
+# NovaGraph
+
+NOVA application scaffold.
