@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "generated_at": "20261213-103650",
+  "current": {
+    "id": "nova-book",
+    "brand": "Ledger",
+    "tagline": "Bring your records into focus.",
+    "description": "A clean workspace for organizing records, entries, and business information.",
+    "role": "Records and business workspace",
+    "accent": "#9ed4ff",
+    "secondary": "#f2d9a3",
+    "theme": "ledger",
+    "features": [
+      "Record organization",
+      "Business overview",
+      "Activity tracking"
+    ]
+  },
+  "apps": [
+    {
+      "id": "nova-one",
+      "brand": "Orbit",
+      "role": "Unified workspace",
+      "tagline": "Your command center for getting things moving.",
+      "url": "https://orbit.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-cloud",
+      "brand": "Cloudhaven",
+      "role": "Cloud workspace",
+      "tagline": "Your digital world, organized.",
+      "url": "https://cloud.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-flow",
+      "brand": "Relay",
+      "role": "Workflow automation",
+      "tagline": "Move work forward without the friction.",
+      "url": "https://relay.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-vault",
+      "brand": "Obsidian",
+      "role": "Digital asset vault",
+      "tagline": "Keep important things under control.",
+      "url": "https://vault.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-identity",
+      "brand": "Persona",
+      "role": "Identity platform",
+      "tagline": "Identity experiences built around people.",
+      "url": "https://identity.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-book",
+      "brand": "Ledger",
+      "role": "Records and business workspace",
+      "tagline": "Bring your records into focus.",
+      "url": null,
+      "status": "PENDING"
+    },
+    {
+      "id": "nova-test",
+      "brand": "Proof",
+      "role": "Testing and verification",
+      "tagline": "Make every release more reliable.",
+      "url": "https://proof.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-forge",
+      "brand": "Foundry",
+      "role": "Product creation",
+      "tagline": "Turn ambitious ideas into working products.",
+      "url": "https://forge.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-fleet",
+      "brand": "Launchpad",
+      "role": "Fleet operations",
+      "tagline": "One fleet. One view. Every product connected.",
+      "url": "https://fleet.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-code",
+      "brand": "Syntax",
+      "role": "Developer workspace",
+      "tagline": "A sharper workspace for developers.",
+      "url": "https://code.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-sweep",
+      "brand": "Sentinel",
+      "role": "Security operations",
+      "tagline": "Security work, organized and in view.",
+      "url": "https://sweep.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-iq",
+      "brand": "Prism",
+      "role": "AI intelligence",
+      "tagline": "Turn information into clearer decisions.",
+      "url": "https://iq.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-graph",
+      "brand": "Atlas",
+      "role": "Graph and relationship intelligence",
+      "tagline": "See how everything connects.",
+      "url": "https://graph.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "nova-hub",
+      "brand": "Common",
+      "role": "Collaboration hub",
+      "tagline": "A shared space for connected work.",
+      "url": "https://hub.novacode.win",
+      "status": "PREVIEW"
+    },
+    {
+      "id": "bidworld-nexus",
+      "brand": "BidWorld",
+      "role": "Opportunity marketplace",
+      "tagline": "Bring opportunities and decisions together.",
+      "url": null,
+      "status": "PENDING"
+    },
+    {
+      "id": "nova-events",
+      "brand": "Gather",
+      "role": "Events and experiences",
+      "tagline": "Make every event easier to bring together.",
+      "url": "https://events.novacode.win",
+      "status": "PREVIEW"
+    }
+  ]
+}

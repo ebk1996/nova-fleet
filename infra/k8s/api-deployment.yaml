@@ -1,0 +1,107 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nova-platform-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nova-platform-api
+  template:
+    metadata:
+      labels:
+        app: nova-platform-api
+    spec:
+      containers:
+      - name: api
+        image: nova-platform-api:local
+        ports:
+        - containerPort: 4000
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 4000
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 3
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: 4000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          timeoutSeconds: 3
+          failureThreshold: 3
+        env:
+        - name: PORT
+          value: "4000"
+        - name: NODE_ENV
+          value: production
+        - name: MONGODB_URI
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: MONGODB_URI
+        - name: NOVA_SERVICE_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: NOVA_SERVICE_TOKEN
+        - name: NOVA_APPROVAL_ADMIN_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: NOVA_APPROVAL_ADMIN_TOKEN
+        - name: STRIPE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: STRIPE_SECRET_KEY
+              optional: true
+        - name: STRIPE_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: STRIPE_WEBHOOK_SECRET
+              optional: true
+        - name: NOVA_BILLING_IDENTITY_JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: nova-platform-api-secrets
+              key: NOVA_BILLING_IDENTITY_JWT_SECRET
+              optional: true
+        envFrom:
+        - configMapRef:
+            name: nova-platform-api-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nova-platform-api
+spec:
+  selector:
+    app: nova-platform-api
+  ports:
+  - port: 4000
+    targetPort: 4000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nova-platform-api-config
+data:
+  NOVA_BILLING_ENABLED: "false"
+  NOVA_BILLING_MODE: live
+  NOVA_SWEEP_BILLING_PRODUCT_ID: novasweep
+  STRIPE_NOVA_BASIC_PRICE_ID: ""
+  STRIPE_NOVA_PRO_PRICE_ID: ""
+  NOVA_BASIC_MONTHLY_PRICE_USD: "10"
+  NOVA_PRO_MONTHLY_PRICE_USD: "30"
+  NOVA_BILLING_IDENTITY_ISSUER: nova-identity
+  NOVA_BILLING_IDENTITY_AUDIENCE: nova-platform-api
+  NOVA_BILLING_SUCCESS_URL: https://sweep.novacode.win/dashboard/?billing=success
+  NOVA_BILLING_CANCEL_URL: https://sweep.novacode.win/dashboard/?billing=cancel
+  NOVA_BILLING_PORTAL_RETURN_URL: https://sweep.novacode.win/dashboard/?billing=portal
+  CORS_ORIGINS: https://orbit.novacode.win,https://cloud.novacode.win,https://relay.novacode.win,https://vault.novacode.win,https://identity.novacode.win,https://hub.novacode.win,https://proof.novacode.win,https://forge.novacode.win,https://fleet.novacode.win,https://code.novacode.win,https://sweep.novacode.win,https://iq.novacode.win,https://graph.novacode.win,https://ledger.novacode.win,https://bidworld.novacode.win,https://events.novacode.win

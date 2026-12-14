@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" style="--app-accent:#fb923c;--app-accent2:#facc15">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0a1020">
+  <title>Workspace dashboard | NOVA</title>
+  <link rel="stylesheet" href="/assets/nova-dashboard.css">
+  <link rel="stylesheet" href="/assets/nova-pricing.css">
+  <link rel="stylesheet" href="/assets/nova-dashboard-brand.css">
+  <script src="/assets/nova-ui-config.js"></script>
+  <script src="/assets/nova-dashboard.js" defer></script>
+</head>
+<body data-layout="orbit">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="mark">N</span><span id="brand-name">NOVA</span></a>
+    <nav><a href="/">Product home</a><span id="account-label">Not signed in</span><button id="sign-out" class="quiet" hidden>Sign out</button></nav>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <p class="eyebrow" id="product-category">NOVA WORKSPACE</p>
+      <h1 id="product-title">Workspace</h1>
+      <p id="product-description">A private workspace for your team.</p>
+    </section>
+    <section id="pricing-panel" class="panel pricing">
+      <div class="pricing-heading"><div><p class="eyebrow">NOVA PLANS</p><h2>Choose your plan</h2><p>One account across the NOVA product sites.</p></div><span id="pricing-status" class="badge">Loading prices</span></div>
+      <div id="pricing-plans" class="pricing-plans" aria-live="polite">
+        <article class="plan-card"><p class="eyebrow">DEFAULT</p><h3 data-default-plan-price>Free</h3><p>Core workspace access.</p><button class="quiet" type="button" disabled>Included</button></article>
+        <article class="plan-card"><p class="eyebrow">BASIC</p><h3>$10 <span>/ month</span></h3><p>Basic membership.</p><button class="primary" data-checkout-plan="basic" disabled>Choose Basic</button></article>
+        <article class="plan-card featured"><p class="eyebrow">PRO</p><h3>$30 <span>/ month</span></h3><p>Pro membership, including the authorized bounty workspace.</p><button class="primary" data-checkout-plan="pro" disabled>Choose Pro</button></article>
+      </div>
+      <p class="fine">Secure recurring checkout is provided by Stripe. Paid access follows verified subscription events.</p>
+    </section>
+    <section id="notice" class="notice" role="status" aria-live="polite">Connecting to the NOVA platform…</section>
+    <section id="auth-panel" class="panel" hidden>
+      <div class="auth-copy"><p class="eyebrow">YOUR NOVA ACCOUNT</p><h2 id="auth-title">Sign in to continue</h2><p>Use one NOVA account to keep your workspace available across products.</p></div>
+      <form id="auth-form" class="form">
+        <label id="display-name-field" hidden>Display name<input name="display_name" autocomplete="name" maxlength="80"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+        <button class="primary" id="auth-submit" type="submit">Sign in</button>
+        <button class="link-button" id="auth-mode" type="button">Create an account</button>
+      </form>
+    </section>
+    <section id="workspace-panel" hidden>
+      <div class="toolbar panel">
+        <label class="workspace-select">Workspace<select id="workspace-select" aria-label="Select workspace"></select></label>
+        <div class="new-workspace"><label for="new-workspace-name">New workspace</label><input id="new-workspace-name" maxlength="120" placeholder="Name this workspace"><button id="create-workspace" class="primary">Create</button></div>
+      </div>
+      <div id="workspace-empty" class="panel empty" hidden><h2>Start with a workspace</h2><p>Create one above to organize your product work.</p></div>
+      <div id="areas" class="areas"></div>
+    </section>
+    <section id="bounty-panel" class="panel bounty" hidden>
+      <div class="bounty-head"><div><p class="eyebrow">NOVA SWEEP PRO</p><h2>Authorized bounty workspace</h2><p>Manage program scope and findings for assets you are explicitly authorized to assess.</p></div><span id="bounty-plan-status" class="badge">Checking membership</span></div>
+      <div id="bounty-locked" hidden><p>Pro membership is required to use the bounty workspace.</p><button id="subscribe" class="primary" data-checkout-plan="pro">Continue with Pro</button><p class="fine">Checkout is hosted by Stripe. Access is enabled after a verified subscription webhook.</p></div>
+      <div id="bounty-content" hidden>
+        <div class="bounty-columns">
+          <form id="program-form" class="form inset">
+            <h3>Add an authorized program</h3>
+            <label>Program name<input name="name" required maxlength="120"></label>
+            <label>Official program URL<input name="program_url" type="url" required placeholder="https://"></label>
+            <label>Scope version or date<input name="scope_version" required maxlength="120"></label>
+            <label>Authorization expires<input name="expires_at" type="datetime-local" required></label>
+            <label>Exact in-scope assets, one per line<textarea name="assets" required rows="4" maxlength="12000"></textarea></label>
+            <label class="check"><input name="authorization_confirmed" type="checkbox" required> I have permission to assess only these listed assets and will follow the program rules.</label>
+            <button class="primary">Save authorized scope</button>
+          </form>
+          <form id="finding-form" class="form inset">
+            <h3>Record a finding</h3>
+            <label>Authorized program<select name="program_id" required></select></label>
+            <label>In-scope asset<input name="asset" required maxlength="500"></label>
+            <label>Finding title<input name="title" required maxlength="180"></label>
+            <label>Severity<select name="severity"><option>informational</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></label>
+            <label>Summary<textarea name="summary" required rows="4" maxlength="8000"></textarea></label>
+            <button class="primary">Save draft finding</button>
+            <p class="fine">This saves a private draft. It does not scan, exploit, or submit a report.</p>
+          </form>
+        </div>
+        <div class="list-head"><h3>Your authorized programs</h3><button id="refresh-bounty" class="quiet">Refresh</button></div>
+        <div id="program-list" class="items"></div>
+        <div class="list-head"><h3>Your findings</h3></div>
+        <div id="finding-list" class="items"></div>
+      </div>
+    </section>
+    <section id="admin-panel" class="panel" hidden>
+      <div class="bounty-head"><div><p class="eyebrow">PLATFORM ADMIN</p><h2>Operations overview</h2><p>Account totals and links for the NOVA product fleet. This panel reports data; it does not claim live app health or deployment state.</p></div><button id="refresh-admin" class="quiet">Refresh</button></div>
+      <div id="admin-stats" class="admin-stats"></div>
+      <div class="list-head"><h3>Product fleet</h3><span class="fine">16 app workspaces</span></div>
+      <div id="admin-apps" class="admin-apps"></div>
+    </section>
+    <footer>Workspace data is private to your account and this NOVA product.</footer>
+  </main>
+</body>
+</html>

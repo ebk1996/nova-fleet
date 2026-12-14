@@ -1,4 +1,4 @@
-name = "bidworld-nexus"
+name = "bidwell"
 workers_dev = true
 main = "src/index.js"
 compatibility_date = "2026-12-12"
@@ -7,15 +7,54 @@ compatibility_date = "2026-12-12"
 APP_NAME = "BidWorld Nexus"
 CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
 
+CONTACT_TO = "thebigbadwolf669@gmail.com"
+CONTACT_FROM = "notifications@novacode.win"
 [env.preview]
-name = "bidworld-nexus-preview"
+name = "bidwell-preview"
 
 [env.preview.vars]
 APP_NAME = "BidWorld Nexus Preview"
 CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
 
 
+CONTACT_TO = "thebigbadwolf669@gmail.com"
+CONTACT_FROM = "notifications@novacode.win"
 # NOVA contact form: restricted recipient
+[[env.preview.send_email]]
+name = "EMAIL"
+destination_address = "thebigbadwolf669@gmail.com"
+allowed_sender_addresses = ["notifications@novacode.win"]
+
 [[send_email]]
 name = "EMAIL"
 destination_address = "thebigbadwolf669@gmail.com"
+
+allowed_sender_addresses = ["notifications@novacode.win"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/health", "/api/*"]
+
+[[routes]]
+pattern = "bidworld.novacode.win"
+custom_domain = true
+
+
+# NOVA fleet-wide contact protection (production)
+[[ratelimits]]
+name = "NOVA_CONTACT_LIMITER"
+namespace_id = "2026121316"
+
+[ratelimits.simple]
+limit = 5
+period = 60
+
+# Isolated shared contact protection for preview Workers
+[[env.preview.ratelimits]]
+name = "NOVA_CONTACT_LIMITER"
+namespace_id = "2026121317"
+
+[env.preview.ratelimits.simple]
+limit = 5
+period = 60
