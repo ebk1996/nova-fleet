@@ -57,3 +57,16 @@ The production API runs as a Python Worker at `api.novacode.win` with the `nova-
 Stripe subscriptions use hosted Checkout and the Customer Portal. Test mode is the default and billing stays disabled until the Worker has `NOVA_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, and `STRIPE_WEBHOOK_SECRET`. Store both keys as Worker secrets; never put them in source or committed vars. The active test prices are configured as `STRIPE_NOVA_BASIC_PRICE_ID` and `STRIPE_NOVA_PRO_PRICE_ID`. Configure the Stripe webhook for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.dispute.created`, `charge.refunded`, and `radar.early_fraud_warning.created` at `/api/v1/billing/webhook`. Set billing enabled only after the webhook endpoint and its signing secret are installed.
 
 Basic unlocks NOVA 1–10 workspace backups; Pro unlocks NOVA Command planning and Sentinel's private bounty workspace. All users can download or import their workspace JSON. A paid plan entitlement is shared by the 16 product dashboards and is provisioned only from a valid signed Stripe subscription event.
+
+## Turn payments on (test mode first)
+
+1. In the Stripe dashboard (test mode), confirm both price IDs in `wrangler.toml` exist and are monthly recurring prices.
+2. Add a webhook endpoint `https://api.novacode.win/api/v1/billing/webhook` with the events listed above.
+3. From `services/nova-command`: `wrangler secret put STRIPE_SECRET_KEY` and `wrangler secret put STRIPE_WEBHOOK_SECRET`.
+4. Set `NOVA_BILLING_ENABLED = "true"` in `wrangler.toml`, then deploy the API and every app in `apps/`.
+5. In Stripe's Customer Portal settings, allow customers to switch between the Basic and Pro prices, update cards and cancel.
+6. Buy a plan with card `4242 4242 4242 4242`. Also try `4000 0000 0000 0002` (declined) and `4000 0025 0000 3155` (3-D Secure).
+
+`NOVA_REQUIRE_PAID_DASHBOARD = "true"` locks all dashboards behind a paid plan. The plan cards, marketing pages and API docs describe a free tier, so update that copy if you turn it on.
+
+Run the payment tests with `python3 -m pytest` from this directory.
