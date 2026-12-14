@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="theme-color" content="#080b12">
 <title>Foundry | Developer tools · NOVA</title>
 <meta name="description" content="A focused workshop for projects, builds, developer workflows and shipping software.">
@@ -17,7 +17,7 @@
 <style>:root{--app-accent:#fb923c;--app-accent2:#facc15;--app-glow:#f97316}</style>
 <script src="/assets/nova-ui-config.js"></script>
 <script src="/assets/nova-ui.js" defer></script>
-</head>
+<link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script></head>
 <body>
 <div class="shell" id="top">
 <aside class="sidebar" id="sidebar">
@@ -32,7 +32,7 @@
 <header class="topbar">
 <button class="menu-btn" id="menu" aria-label="Open navigation">☰</button>
 <div class="crumb">NOVA / <b>Foundry</b></div>
-<div class="top-actions"><span class="status" id="health-status">Checking endpoint…</span><button class="icon-btn" id="refresh" aria-label="Refresh health">↻</button><button class="icon-btn" id="theme" aria-label="Switch theme">◐</button></div>
+<div class="top-actions"><button class="nova-contact-open" type="button" data-contact-open>Contact</button><span class="status" id="health-status">Checking endpoint…</span><button class="icon-btn" id="refresh" aria-label="Refresh health">↻</button><button class="icon-btn" id="theme" aria-label="Switch theme">◐</button></div>
 </header>
 <div class="content">
 <section class="hero">
@@ -42,7 +42,7 @@
 <p>A focused workshop for projects, builds, developer workflows and shipping software.</p>
 <div class="hero-actions"><a class="btn primary" href="/dashboard/">Open your dashboard <span>↗</span></a><a class="btn" href="/login/">Sign in</a><a class="btn" href="/dashboard/#pricing-panel">View plans <span>↗</span></a></div>
 </div>
-</section>
+</section><section class="site-workflow" id="product-workflow"><div class="site-workflow-copy"><p class="site-workflow-kicker">Developer tools · A PRACTICAL WORKFLOW</p><h2>Move from project idea to shippable build</h2><p>A focused workshop for projects, builds, developer workflows and shipping software.</p><div class="site-workflow-steps"><article><span>01</span><strong>Shape the project</strong></article><article><span>02</span><strong>Follow implementation and builds</strong></article><article><span>03</span><strong>Prepare the review handoff</strong></article></div></div><aside class="site-workflow-art" aria-label="Foundry Developer tools illustration"><div class="site-art-orbit"><i></i><i></i><i></i><b>⚙</b></div><small>NOVA / NOVA-FORGE</small><strong>Foundry</strong></aside></section>
 <section>
 <div class="section-head"><div><h2>Your overview</h2><p>Build, create, and ship.</p></div><span class="micro">01 / WORKSPACE</span></div>
 <div class="stats"><article class="stat"><div class="stat-value">01</div><div class="stat-label">Developer workbench</div></article><article class="stat"><div class="stat-value">03</div><div class="stat-label">Build stages</div></article><article class="stat"><div class="stat-value">Ship</div><div class="stat-label">With purpose</div></article></div>
@@ -64,4 +64,15 @@
 </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog class="nova-contact" id="nova-contact-dialog" aria-labelledby="nova-contact-title">
+  <form class="nova-contact-card" id="nova-contact-form">
+    <div class="nova-contact-head"><div><p class="nova-contact-kicker">NOVA · CONTACT</p><h2 id="nova-contact-title">Let’s talk.</h2><p>Send a note to the NOVA team. We’ll reply to the email you provide.</p></div><button class="nova-contact-close" type="button" data-contact-close aria-label="Close contact form">×</button></div>
+    <label>Your name<input name="name" autocomplete="name" maxlength="120" required></label>
+    <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+    <label>Subject<input name="subject" maxlength="180" placeholder="How can we help?"></label>
+    <label>Message<textarea name="message" rows="5" maxlength="8000" required></textarea></label>
+    <label class="nova-contact-honeypot" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="nova-contact-submit"><p id="nova-contact-status" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Send message <span aria-hidden="true">↗</span></button></div>
+  </form>
+</dialog>
 </body></html>

@@ -1,0 +1,18 @@
+{
+  "nova-one": ["Keep the moving parts connected", "Set your focus", "Bring project priorities together", "Review what moved"],
+  "nova-cloud": ["See the shape of your cloud", "Map environments", "Follow service and release changes", "Clarify ownership and next steps"],
+  "nova-flow": ["Turn repeat work into a clear flow", "Choose a starting signal", "Connect handoffs and decisions", "Review the outcome"],
+  "nova-vault": ["Keep important assets findable and controlled", "Collect with context", "Organize by project and owner", "Review sharing deliberately"],
+  "nova-identity": ["Make identity work easier to follow", "Establish account context", "Route an access request", "Review authentication activity"],
+  "nova-book": ["Turn scattered notes into reusable knowledge", "Capture useful detail", "Connect related ideas", "Return with context"],
+  "nova-test": ["Make release confidence visible", "Choose relevant checks", "Record validation evidence", "Track what remains"],
+  "nova-forge": ["Move from project idea to shippable build", "Shape the project", "Follow implementation and builds", "Prepare the review handoff"],
+  "nova-fleet": ["Keep the NOVA portfolio in view", "Scan the product fleet", "Open the right workspace", "Coordinate release context"],
+  "nova-code": ["Move software work from intent to proof", "Navigate repository context", "Orchestrate implementation", "Validate with evidence"],
+  "nova-sweep": ["Turn security findings into owned follow-up", "Define authorized scope", "Triage findings with evidence", "Track verified remediation"],
+  "nova-iq": ["Bring research into a decision-ready view", "Gather source context", "Compare signals and assumptions", "Share the reasoning"],
+  "nova-graph": ["See the relationships behind your information", "Describe meaningful entities", "Connect related records", "Trace a useful path"],
+  "nova-hub": ["Give people and integrations a shared place", "Create a useful space", "Connect tools and updates", "Make participation easy"],
+  "bidworld-nexus": ["Evaluate business opportunities with context", "Find a relevant opportunity", "Assess scope and capability fit", "Keep commercial follow-up moving"],
+  "nova-events": ["Keep event details aligned as plans change", "Shape the experience", "Coordinate the schedule", "Stay ready together"]
+}

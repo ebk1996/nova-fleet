@@ -1,0 +1,11 @@
+<dialog class="nova-contact" id="nova-contact-dialog" aria-labelledby="nova-contact-title">
+  <form class="nova-contact-card" id="nova-contact-form">
+    <div class="nova-contact-head"><div><p class="nova-contact-kicker">NOVA · CONTACT</p><h2 id="nova-contact-title">Let’s talk.</h2><p>Send a note to the NOVA team. We’ll reply to the email you provide.</p></div><button class="nova-contact-close" type="button" data-contact-close aria-label="Close contact form">×</button></div>
+    <label>Your name<input name="name" autocomplete="name" maxlength="120" required></label>
+    <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+    <label>Subject<input name="subject" maxlength="180" placeholder="How can we help?"></label>
+    <label>Message<textarea name="message" rows="5" maxlength="8000" required></textarea></label>
+    <label class="nova-contact-honeypot" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="nova-contact-submit"><p id="nova-contact-status" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Send message <span aria-hidden="true">↗</span></button></div>
+  </form>
+</dialog>

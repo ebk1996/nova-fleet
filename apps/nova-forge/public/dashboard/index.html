@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#0a1020">
+  <meta name="theme-color" content="#0a1020"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <title>Workspace dashboard | NOVA</title>
   <link rel="stylesheet" href="/assets/nova-dashboard.css">
@@ -16,10 +16,10 @@
 <body data-layout="orbit">
   <header class="topbar">
     <a class="brand" href="/" aria-label="NOVA home"><span class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V8l16 16V8"/><path class="orbit" d="M5.5 17.5c2.8-2.2 5.6-3.1 8.3-2.6"/><circle cx="24" cy="8" r="2.2"/></svg></span><span id="brand-name">NOVA</span></a>
-    <nav><a href="/">Product home</a><span id="account-label">Not signed in</span><button id="sign-out" class="quiet" hidden>Sign out</button></nav>
+    <nav><button class="nova-contact-open" type="button" data-contact-open>Contact</button><a href="/">Product home</a><span id="account-label">Not signed in</span><button id="sign-out" class="quiet" hidden>Sign out</button></nav>
   </header>
   <main class="wrap">
-    <section class="intro">
+    <section class="panel site-dashboard-workflow"><p class="site-workflow-kicker">Developer tools · A PRACTICAL WORKFLOW</p><h2>Move from project idea to shippable build</h2><p>A focused workshop for projects, builds, developer workflows and shipping software.</p><div class="site-workflow-steps"><article><span>01</span><strong>Shape the project</strong></article><article><span>02</span><strong>Follow implementation and builds</strong></article><article><span>03</span><strong>Prepare the review handoff</strong></article></div></section><section class="intro">
       <p class="eyebrow" id="product-category">NOVA WORKSPACE</p>
       <h1 id="product-title">Workspace</h1>
       <p id="product-description">A private workspace for your team.</p>
@@ -137,5 +137,16 @@
     </section>
     <footer>Workspace data is private to your account and this NOVA product.</footer>
   </main>
+<dialog class="nova-contact" id="nova-contact-dialog" aria-labelledby="nova-contact-title">
+  <form class="nova-contact-card" id="nova-contact-form">
+    <div class="nova-contact-head"><div><p class="nova-contact-kicker">NOVA · CONTACT</p><h2 id="nova-contact-title">Let’s talk.</h2><p>Send a note to the NOVA team. We’ll reply to the email you provide.</p></div><button class="nova-contact-close" type="button" data-contact-close aria-label="Close contact form">×</button></div>
+    <label>Your name<input name="name" autocomplete="name" maxlength="120" required></label>
+    <label>Email address<input type="email" name="email" autocomplete="email" maxlength="254" required></label>
+    <label>Subject<input name="subject" maxlength="180" placeholder="How can we help?"></label>
+    <label>Message<textarea name="message" rows="5" maxlength="8000" required></textarea></label>
+    <label class="nova-contact-honeypot" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
+    <div class="nova-contact-submit"><p id="nova-contact-status" role="status" aria-live="polite"></p><button class="btn primary" type="submit">Send message <span aria-hidden="true">↗</span></button></div>
+  </form>
+</dialog>
 </body>
 </html>

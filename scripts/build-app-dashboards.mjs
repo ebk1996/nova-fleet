@@ -12,24 +12,47 @@ const css = await readFile(path.join(sourceDir, "dashboard.css"), "utf8");
 const brandCss = await readFile(path.join(sourceDir, "dashboard-brand.css"), "utf8");
 const novaMark = await readFile(path.join(sourceDir, "nova-mark.svg"), "utf8");
 const pricingCss = await readFile(path.join(sourceDir, "pricing.css"), "utf8");
+const contactHtml = await readFile(path.join(sourceDir, "contact.html"), "utf8");
+const contactCss = await readFile(path.join(sourceDir, "contact.css"), "utf8");
+const contactJs = await readFile(path.join(sourceDir, "contact.js"), "utf8");
+const contentCss = await readFile(path.join(sourceDir, "product-content.css"), "utf8");
+const workflowMap = JSON.parse(await readFile(path.join(sourceDir, "product-workflows.json"), "utf8"));
 const entries = (await import("node:fs/promises")).readdir;
 let built = 0;
 for (const app of await entries(appsDir, { withFileTypes: true })) {
   if (!app.isDirectory()) continue;
   const base = path.join(appsDir, app.name);
-  let config;
-  try { config = await readFile(path.join(base, "public", "assets", "nova-ui-config.js"), "utf8"); }
+  let configSource;
+  try { configSource = await readFile(path.join(base, "public", "assets", "nova-ui-config.js"), "utf8"); }
   catch { continue; }
-  if (!config.startsWith("window.NOVA_APP=")) continue;
+  if (!configSource.startsWith("window.NOVA_APP=")) continue;
+  const config = JSON.parse(configSource.slice("window.NOVA_APP=".length).trim().replace(/;$/, ""));
+  const workflow = workflowMap[config.slug];
+  if (!workflow) throw new Error(`${app.name}: product workflow missing for ${config.slug}`);
+  const glyphs = {"nova-one":"◎","nova-cloud":"☁","nova-flow":"⇢","nova-vault":"⬡","nova-identity":"◇","nova-book":"▤","nova-test":"✓","nova-forge":"⚙","nova-fleet":"⌗","nova-code":"</>","nova-sweep":"⛨","nova-iq":"✧","nova-graph":"⌖","nova-hub":"◉","bidworld-nexus":"↗","nova-events":"◷"};
+  const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const productSection = `<section class="site-workflow" id="product-workflow"><div class="site-workflow-copy"><p class="site-workflow-kicker">${escapeHtml(config.category)} · A PRACTICAL WORKFLOW</p><h2>${escapeHtml(workflow[0])}</h2><p>${escapeHtml(config.description)}</p><div class="site-workflow-steps">${workflow.slice(1).map((step, index) => `<article><span>0${index + 1}</span><strong>${escapeHtml(step)}</strong></article>`).join("")}</div></div><aside class="site-workflow-art" aria-label="${escapeHtml(config.name)} ${escapeHtml(config.category)} illustration"><div class="site-art-orbit"><i></i><i></i><i></i><b>${glyphs[config.slug] || "N"}</b></div><small>NOVA / ${escapeHtml(config.slug.toUpperCase())}</small><strong>${escapeHtml(config.name)}</strong></aside></section>`;
+  const dashboardSection = `<section class="panel site-dashboard-workflow"><p class="site-workflow-kicker">${escapeHtml(config.category)} · A PRACTICAL WORKFLOW</p><h2>${escapeHtml(workflow[0])}</h2><p>${escapeHtml(config.description)}</p><div class="site-workflow-steps">${workflow.slice(1).map((step, index) => `<article><span>0${index + 1}</span><strong>${escapeHtml(step)}</strong></article>`).join("")}</div></section>`;
   const landingPath = path.join(base, "public", "index.html");
   const landing = await readFile(landingPath, "utf8");
-  const linkedLanding = landing.replace(
+  const cleanLanding = landing
+    .replace(/<section class="site-workflow" id="product-workflow">[\s\S]*?<\/section>/g, "")
+    .replace(contactHtml, "")
+    .replace(/<link rel="stylesheet" href="\/assets\/nova-product-content\.css">/g, "")
+    .replace(/<link rel="stylesheet" href="\/assets\/nova-contact\.css">/g, "")
+    .replace(/<script src="\/assets\/nova-contact\.js" defer><\/script>/g, "")
+    .replace('<button class="nova-contact-open" type="button" data-contact-open>Contact</button>', "");
+  const linkedLanding = cleanLanding.replace(
     /<div class="hero-actions">[\s\S]*?<\/div>/,
     '<div class="hero-actions"><a class="btn primary" href="/dashboard/">Open your dashboard <span>↗</span></a><a class="btn" href="/login/">Sign in</a><a class="btn" href="/dashboard/#pricing-panel">View plans <span>↗</span></a></div>'
   );
   const brandedLanding = linkedLanding
     .replace('<span class="brand-mark">N</span>', '<span class="brand-mark"><svg class="nova-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V8l16 16V8"/><path class="orbit" d="M5.5 17.5c2.8-2.2 5.6-3.1 8.3-2.6"/><circle cx="24" cy="8" r="2.2"/></svg></span>')
-    .replace('<meta name="viewport" content="width=device-width,initial-scale=1">', '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+    .replace('<meta name="viewport" content="width=device-width,initial-scale=1">', '<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="/favicon.svg">')
+    .replace('<div class="top-actions">', '<div class="top-actions"><button class="nova-contact-open" type="button" data-contact-open>Contact</button>')
+    .replace(/(<section class="hero">[\s\S]*?<\/section>)/, `$1${productSection}`)
+    .replace("</head>", '<link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script></head>')
+    .replace("</body>", `${contactHtml}</body>`);
   if (brandedLanding !== landing) await writeFile(landingPath, brandedLanding);
   const canonical = brandedLanding.match(/<link rel="canonical" href="(https:\/\/[^\"]+)"/)?.[1];
   if (!canonical) throw new Error(`${app.name}: canonical URL missing from public landing page`);
@@ -47,7 +70,10 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
   ).replace(
     "<body>",
     `<body data-layout="${layoutNames[layoutIndex]}">`
-  );
+  ).replace('<meta name="theme-color" content="#0a1020">', '<meta name="theme-color" content="#0a1020"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script>')
+   .replace('<nav><a href="/">Product home</a>', '<nav><button class="nova-contact-open" type="button" data-contact-open>Contact</button><a href="/">Product home</a>')
+   .replace('<section class="intro">', `${dashboardSection}<section class="intro">`)
+   .replace("</body>", `${contactHtml}</body>`);
   await writeFile(path.join(out, "index.html"), appHtml);
   const loginDir = path.join(base, "public", "login");
   await mkdir(loginDir, { recursive: true });
@@ -57,11 +83,19 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
   await writeFile(path.join(assets, "nova-dashboard-brand.css"), brandCss);
   await writeFile(path.join(assets, "nova-pricing.css"), pricingCss);
   await writeFile(path.join(assets, "nova-mark.svg"), novaMark);
+  await writeFile(path.join(assets, "nova-contact.css"), contactCss);
+  await writeFile(path.join(assets, "nova-contact.js"), contactJs);
+  await writeFile(path.join(assets, "nova-product-content.css"), contentCss);
   await writeFile(path.join(base, "public", "favicon.svg"), novaMark);
   const appStylePath = path.join(assets, "style.css");
   const appStyle = await readFile(appStylePath, "utf8");
   const markStyle = ".brand-mark .nova-brand-mark{display:block;width:27px;height:27px;fill:none;stroke:#07131c;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.brand-mark .nova-brand-mark .orbit{stroke:#e5fffa;stroke-width:1.25;opacity:.9}.brand-mark .nova-brand-mark circle{fill:#e5fffa;stroke:none}\n";
   if (!appStyle.includes(".brand-mark .nova-brand-mark")) await writeFile(appStylePath, appStyle + markStyle);
+  const workerConfigPath = path.join(base, "wrangler.toml");
+  const workerConfig = (await readFile(workerConfigPath, "utf8"))
+    .replaceAll("notifications@novacode.win", "noreply@novacode.win")
+    .replace('run_worker_first = ["/health", "/api/*"]', 'run_worker_first = ["/health", "/api/*", "/contact"]');
+  await writeFile(workerConfigPath, workerConfig);
   await writeFile(path.join(base, "public", "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /login/\nDisallow: /api/\nSitemap: ${canonical}/sitemap.xml\n`);
   await writeFile(path.join(base, "public", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${canonical}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url></urlset>\n`);
   built++;
