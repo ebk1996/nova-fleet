@@ -5,7 +5,7 @@
   const slug = app?.slug;
   const loginRequested = new URLSearchParams(location.search).get("login") === "1";
   if (!app || !slug) return;
-  const state = { user: null, workspaces: [], workspace: null, register: false, programs: [], findings: [], hasPro: false };
+  const state = { user: null, workspaces: [], workspace: null, register: false, programs: [], findings: [], backups: [] };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const notice = (message, kind = "") => { const node = byId("notice"); node.textContent = message; node.className = `notice ${kind}`; };
   const api = async (path, options = {}) => {
@@ -35,7 +35,7 @@
         card.querySelector("h3").innerHTML = `$${esc(plan.monthlyPrice)} <span>/ month</span>`;
         buttons.forEach((button) => { button.disabled = !plan.available; });
       }
-      byId("pricing-status").textContent = "Monthly plans";
+      byId("pricing-status").textContent = result.billingEnabled ? "Monthly plans" : "Billing setup pending";
     } catch {
       byId("pricing-status").textContent = "Pricing unavailable";
     }
@@ -65,6 +65,9 @@
   function showAuth() {
     byId("auth-panel").hidden = false;
     byId("workspace-panel").hidden = true;
+    byId("backup-panel").hidden = true;
+    byId("portfolio-panel").hidden = true;
+    byId("bounty-panel").hidden = true;
     byId("account-label").textContent = "Not signed in";
     byId("sign-out").hidden = true;
     byId("auth-title").textContent = state.register ? "Create your NOVA account" : "Sign in to continue";
@@ -130,8 +133,66 @@
     byId("sign-out").hidden = false;
     notice(`Signed in as ${state.user?.email || "your NOVA account"}. Work here is private to ${appName}.`, "success");
     renderWorkspaces();
+    byId("backup-panel").hidden = false;
+    await loadBackups();
+    if (slug === "nova-fleet") { byId("portfolio-panel").hidden = false; await loadPortfolio(); }
+    if (slug === "nova-sweep") await renderBounty();
     await renderAdmin();
   }
+
+  async function loadBackups() {
+    if (!state.user) return;
+    const versionSelect = byId("backup-version");
+    const versions = await api(`/backups/versions?app_id=${encodeURIComponent(slug)}`);
+    versionSelect.replaceChildren();
+    byId("backup-versions").innerHTML = (versions.versions || []).map((item) =>
+      `<article class="version-card"><strong>${esc(item.label)}</strong><span>${esc(item.backupCount)} snapshots</span><span class="fine">${item.latestBackup ? `Latest ${esc(new Date(item.latestBackup).toLocaleString())}` : "No backup yet"}</span></article>`
+    ).join("");
+    for (const item of versions.versions || []) {
+      const option = document.createElement("option"); option.value = String(item.version); option.textContent = `${item.label} · ${item.backupCount} backups`; versionSelect.append(option);
+    }
+    const backupQuery = state.workspace ? `?app_id=${encodeURIComponent(slug)}&workspace_id=${encodeURIComponent(state.workspace.workspaceId)}` : `?app_id=${encodeURIComponent(slug)}`;
+    const payload = await api(`/backups${backupQuery}`);
+    state.backups = payload.backups || [];
+    byId("create-backup").disabled = !state.workspace;
+    byId("backup-list").innerHTML = state.backups.length ? state.backups.map((backup) =>
+      `<article class="item backup-item"><div class="item-top"><strong>${esc(backup.label)} · NOVA ${esc(backup.version)}</strong><button class="quiet" data-restore-backup="${esc(backup.backupId)}">Restore</button></div><p>${esc(backup.dataBytes)} bytes · ${esc(new Date(backup.createdAt).toLocaleString())}</p></article>`
+    ).join("") : `<p class="fine">${state.workspace ? "No snapshots for this workspace yet." : "Create a workspace above before saving its first snapshot."}</p>`;
+    byId("backup-list").querySelectorAll("[data-restore-backup]").forEach((button) => button.addEventListener("click", async () => {
+      if (!confirm("Restore this snapshot? The current workspace will be saved as a safety snapshot first.")) return;
+      button.disabled = true;
+      try { await api(`/backups/${encodeURIComponent(button.dataset.restoreBackup)}/restore`, { method:"POST", body:JSON.stringify({ confirm:true }) }); await loadWorkspaces(); notice("Snapshot restored. A safety snapshot was also created.","success"); }
+      catch (error) { notice(`Could not restore snapshot: ${error.message}`,"error"); button.disabled=false; }
+    }));
+  }
+
+  async function loadPortfolio() {
+    const portfolio = await api("/apps");
+    const apps = portfolio.apps || [];
+    const versions = portfolio.versions || [];
+    const bounty = portfolio.bounty || {};
+    byId("portfolio-summary").innerHTML = [
+      ["NOVA products", apps.length],
+      ["Workspaces", apps.reduce((sum,item)=>sum+Number(item.workspaceCount||0),0)],
+      ["Saved backups", apps.reduce((sum,item)=>sum+Number(item.backupCount||0),0)],
+      ["Bounty records", bounty.findingsRecorded || 0],
+    ].map(([label,value])=>`<article class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong></article>`).join("");
+    byId("portfolio-apps").innerHTML = apps.map((item)=>`<a class="portfolio-card" href="${esc(item.url)}/dashboard/"><span class="eyebrow">${esc(item.category)}</span><strong>${esc(item.name)}</strong><span>${esc(item.workspaceCount)} workspaces · ${esc(item.backupCount)} backups</span><span class="fine">${item.latestBackup ? `Latest backup ${esc(new Date(item.latestBackup).toLocaleDateString())}` : "No backup yet"}</span></a>`).join("");
+    byId("portfolio-versions").innerHTML = versions.map((item)=>`<article class="version-card"><strong>${esc(item.label)}</strong><span>${esc(item.backupCount)} snapshots across your apps</span><span class="fine">${item.latestBackup ? `Latest ${esc(new Date(item.latestBackup).toLocaleString())}` : "No backup yet"}</span></article>`).join("");
+    const [programPayload,taskPayload] = await Promise.all([api("/bounty/programs"),api("/command/tasks")]);
+    state.programs = programPayload.programs || [];
+    const programSelect = byId("agent-program");
+    programSelect.replaceChildren();
+    const emptyProgram=document.createElement("option"); emptyProgram.value=""; emptyProgram.textContent="No target program"; programSelect.append(emptyProgram);
+    for (const program of state.programs) { const option=document.createElement("option"); option.value=program.programId; option.textContent=`${program.name} · ${program.scopeReviewStatus}`; programSelect.append(option); }
+    renderTasks(taskPayload.tasks || []);
+  }
+
+  function renderTasks(tasks) {
+    byId("agent-tasks").innerHTML = tasks.length ? tasks.map((task)=>`<article class="item"><div class="item-top"><strong>${esc(task.kind)} · ${esc(task.status)}</strong><span class="fine">${esc(new Date(task.created).toLocaleString())}</span></div><p>${esc(task.payload?.goal || task.payload?.topic || "Bounded review")}</p><details><summary>Review result</summary><pre>${esc(JSON.stringify(task.result,null,2))}</pre></details></article>`).join("") : `<p class="fine">No agent tasks have run yet.</p>`;
+  }
+
+  async function refreshTasks() { const payload=await api("/command/tasks"); renderTasks(payload.tasks||[]); }
 
   async function renderAdmin() {
     if (slug !== "nova-fleet" || state.user?.role !== "admin") return;
@@ -151,30 +212,32 @@
   async function renderBounty() {
     if (slug !== "nova-sweep") return;
     byId("bounty-panel").hidden = false;
-    if (!state.user) { byId("bounty-plan-status").textContent = "Sign in required"; byId("bounty-locked").hidden = false; return; }
-    try {
-      const returningFromCheckout = new URLSearchParams(location.search).get("billing") === "success";
-      const attempts = returningFromCheckout ? 7 : 1;
-      for (let attempt = 0; attempt < attempts; attempt++) {
-        const entitlements = await api("/entitlements/me");
-        state.hasPro = (entitlements.entitlements || []).some((item) => item.product_id === "novasweep" && (!item.plan || item.plan === "pro") && item.active && item.status === "active");
-        if (state.hasPro || attempt === attempts - 1) break;
-        await new Promise((resolve) => setTimeout(resolve, 1500));
-      }
-      byId("bounty-plan-status").textContent = state.hasPro ? "Pro membership active" : "Pro membership required";
-      byId("bounty-locked").hidden = state.hasPro; byId("bounty-content").hidden = !state.hasPro;
-      if (state.hasPro) await loadBounty();
-      else if (returningFromCheckout) notice("Checkout returned successfully. Waiting for the signed Stripe subscription event before enabling Pro access.");
-    } catch (error) { byId("bounty-plan-status").textContent = "Membership unavailable"; byId("bounty-locked").hidden = false; notice(`Pro membership could not be checked: ${error.message}`, "error"); }
+    byId("bounty-locked").hidden = true;
+    byId("bounty-content").hidden = false;
+    byId("bounty-plan-status").textContent = "Private records · scope review required";
+    try { await loadBounty(); }
+    catch (error) { notice(`Could not load bounty records: ${error.message}`, "error"); }
   }
 
   async function loadBounty() {
-    const [programs, findings] = await Promise.all([api("/bounty/programs"), api("/bounty/findings")]);
+    const [programs, findings, stats, targets] = await Promise.all([api("/bounty/programs"), api("/bounty/findings"), api("/bounty/stats"), api("/bounty/targets")]);
     state.programs = programs.programs || []; state.findings = findings.findings || [];
+    byId("bounty-stats").innerHTML = [
+      ["Active programs",stats.activePrograms||0], ["Scope review needed",stats.scopeReviewRequired||0],
+      ["Declared targets",stats.declaredTargets||0], ["Findings recorded",stats.findingsRecorded||0],
+      ["Confirmed by reviewer",stats.confirmedFindings||0], ["Critical / high",Number(stats.findingsBySeverity?.critical||0)+Number(stats.findingsBySeverity?.high||0)],
+    ].map(([label,value])=>`<article class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong></article>`).join("");
     const select = byId("finding-form").elements.program_id; select.replaceChildren();
     for (const program of state.programs) { const option = document.createElement("option"); option.value = program.programId; option.textContent = program.name; select.append(option); }
-    byId("program-list").innerHTML = state.programs.length ? state.programs.map((p) => `<article class="item"><strong>${esc(p.name)}</strong><p>${esc(p.programUrl)} · scope ${esc(p.scopeVersion)}</p><p class="fine">Expires ${esc(new Date(p.expiresAt).toLocaleDateString())} · ${p.assets.length} authorized assets</p></article>`).join("") : `<p class="fine">No programs saved yet.</p>`;
+    byId("program-list").innerHTML = state.programs.length ? state.programs.map((p) => `<article class="item"><div class="item-top"><strong>${esc(p.name)}</strong><span class="badge">${esc(p.scopeReviewStatus)}</span></div><p><a href="${esc(p.programUrl)}" target="_blank" rel="noopener noreferrer">Program policy ↗</a> · scope ${esc(p.scopeVersion)}</p><p>${p.assets.length} included hosts${p.excludedAssets?.length ? ` · ${p.excludedAssets.length} excluded` : ""} · expires ${esc(new Date(p.expiresAt).toLocaleDateString())}</p>${p.scopeReviewStatus === "needs_review" ? `<button class="quiet" data-review-scope="${esc(p.programId)}">I reviewed this exact scope</button>` : ""}</article>`).join("") : `<p class="fine">No programs saved yet.</p>`;
+    byId("target-list").innerHTML = (targets.targets || []).length ? targets.targets.map((item)=>`<article class="item"><div class="item-top"><strong>${esc(item.asset)}</strong><span class="badge">${esc(item.scope)} · ${esc(item.reviewStatus)}</span></div><p>${esc(item.program)} · scope ${esc(item.scopeVersion)} · expires ${esc(new Date(item.expiresAt).toLocaleDateString())}</p></article>`).join("") : `<p class="fine">No program targets have been added.</p>`;
     byId("finding-list").innerHTML = state.findings.length ? state.findings.map((f) => `<article class="item"><div class="item-top"><strong>${esc(f.title)}</strong><span class="badge">${esc(f.severity)} · ${esc(f.status)}</span></div><p>${esc(f.asset)}</p><p>${esc(f.summary)}</p></article>`).join("") : `<p class="fine">No draft findings saved yet.</p>`;
+    byId("program-list").querySelectorAll("[data-review-scope]").forEach((button)=>button.addEventListener("click",async()=>{
+      if(!confirm("Confirm you reviewed this program's current written scope and exclusions? This does not authorize automated testing."))return;
+      button.disabled=true;
+      try{await api(`/bounty/programs/${encodeURIComponent(button.dataset.reviewScope)}/review`,{method:"POST",body:JSON.stringify({scope_review_status:"verified",review_confirmed:true})});await loadBounty();notice("Scope marked reviewed. No external tests were run.","success");}
+      catch(error){notice(`Scope review failed: ${error.message}`,"error");button.disabled=false;}
+    }));
   }
 
   byId("auth-mode").addEventListener("click", () => { state.register = !state.register; showAuth(); });
@@ -190,13 +253,38 @@
     try { await api("/workspaces", { method: "POST", body: JSON.stringify({ app_id: slug, name, data: { entries: [] } }) }); input.value = ""; await loadWorkspaces(); }
     catch (error) { notice(`Could not create workspace: ${error.message}`, "error"); }
   });
+  byId("create-backup").addEventListener("click", async () => {
+    if (!state.workspace) { notice("Create a workspace before saving a snapshot.", "error"); return; }
+    const button=byId("create-backup"); button.disabled=true;
+    try { const result=await api("/backups",{method:"POST",body:JSON.stringify({workspace_id:state.workspace.workspaceId,version_no:Number(byId("backup-version").value)})}); await loadBackups(); notice(`NOVA ${result.backup.version} snapshot saved.`,"success"); }
+    catch(error){notice(`Could not save snapshot: ${error.message}`,"error");}
+    finally{button.disabled=!state.workspace;}
+  });
+  byId("refresh-backups").addEventListener("click",()=>loadBackups().catch((error)=>notice(`Could not load backups: ${error.message}`,"error")));
+  byId("refresh-portfolio").addEventListener("click",()=>loadPortfolio().catch((error)=>notice(`Could not load NOVA portfolio: ${error.message}`,"error")));
+  byId("refresh-tasks").addEventListener("click",()=>refreshTasks().catch((error)=>notice(`Could not load agent tasks: ${error.message}`,"error")));
+  byId("agent-task-form").addEventListener("submit",async(event)=>{
+    event.preventDefault(); const form=event.currentTarget; const fd=new FormData(form); const agent=String(fd.get("agent")||"product"); const programId=String(fd.get("program_id")||"");
+    if((agent==="bounty"||agent==="security")&&!programId){notice("Choose a saved bounty program before requesting a scoped security review.","error");return;}
+    const kind=agent==="swarm"?"swarm_review":agent==="bounty"?"bounty_plan":agent==="security"?"security_review":"agent_plan";
+    try{const task=await api("/command/tasks",{method:"POST",body:JSON.stringify({kind,payload:{agent:agent==="swarm"?"security":agent,goal:String(fd.get("goal")||"").trim(),app:slug,program_id:programId}})});await refreshTasks();notice(`Review recorded as ${task.status}. No external requests were made.`,task.status==="completed"?"success":"");}
+    catch(error){notice(`Could not create review: ${error.message}`,"error");}
+  });
   byId("workspace-select").addEventListener("change", () => { state.workspace = state.workspaces.find((w) => w.workspaceId === byId("workspace-select").value) || null; renderWorkspaces(); });
   byId("refresh-bounty")?.addEventListener("click", () => loadBounty().catch((e) => notice(`Could not refresh bounty workspace: ${e.message}`, "error")));
   byId("refresh-admin")?.addEventListener("click", renderAdmin);
   byId("program-form")?.addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);
-    const payload = { name: String(fd.get("name") || "").trim(), program_url: String(fd.get("program_url") || "").trim(), scope_version: String(fd.get("scope_version") || "").trim(), expires_at: new Date(String(fd.get("expires_at"))).toISOString(), assets: String(fd.get("assets") || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean), authorization_confirmed: fd.get("authorization_confirmed") === "on" };
-    try { await api("/bounty/programs", { method: "POST", body: JSON.stringify(payload) }); form.reset(); await loadBounty(); notice("Authorized program scope saved.", "success"); } catch (error) { notice(`Could not save program: ${error.message}`, "error"); }
+    const payload = { name: String(fd.get("name") || "").trim(), program_url: String(fd.get("program_url") || "").trim(), policy_url:String(fd.get("policy_url")||"").trim(), policy_snapshot_id:String(fd.get("policy_snapshot_id")||"").trim(), scope_version: String(fd.get("scope_version") || "").trim(), expires_at: new Date(String(fd.get("expires_at"))).toISOString(), assets: String(fd.get("assets") || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean), excluded_assets:String(fd.get("excluded_assets")||"").split(/\r?\n/).map((x)=>x.trim()).filter(Boolean), authorization_confirmed: fd.get("authorization_confirmed") === "on" };
+    try { await api("/bounty/programs", { method: "POST", body: JSON.stringify(payload) }); form.reset(); byId("policy-snapshot-id").value=""; await loadBounty(); notice("Program scope saved for review. No testing was started.", "success"); } catch (error) { notice(`Could not save program: ${error.message}`, "error"); }
+  });
+  byId("import-policy")?.addEventListener("click",async()=>{
+    const form=byId("program-form");const policyUrl=String(new FormData(form).get("policy_url")||"").trim();
+    if(!policyUrl){notice("Enter a public policy URL from a supported bounty platform first.","error");return;}
+    const button=byId("import-policy");button.disabled=true;byId("policy-import-status").textContent="Fetching public policy…";
+    try{const result=await api("/bounty/policy/import",{method:"POST",body:JSON.stringify({policy_url:policyUrl})});byId("policy-snapshot-id").value=result.policySnapshotId;byId("policy-excerpt").value=result.excerpt||"";const assetsField=form.elements.assets;if(!assetsField.value&&result.candidateAssets?.length)assetsField.value=result.candidateAssets.join("\n");byId("policy-import-status").textContent=`Fetched ${result.candidateAssets.length} candidate hosts. Review policy and set exact included/excluded scope manually.`;}
+    catch(error){byId("policy-import-status").textContent=`Policy import failed: ${error.message}`;}
+    finally{button.disabled=false;}
   });
   byId("finding-form")?.addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);

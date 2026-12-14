@@ -1,0 +1,806 @@
+from __future__ import annotations
+
+import hashlib
+import html
+import json
+import re
+import secrets
+import time
+import uuid
+from datetime import datetime, timezone
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+from workers import Response, WorkerEntrypoint
+from nova_command.agents import AGENTS, run_agent
+from nova_command.learning import evaluate_observations
+from nova_command.policy import evaluate
+
+APP_CATALOG = [
+    {"id":"nova-one","name":"Orbit","url":"https://orbit.novacode.win","category":"Unified workspace"},
+    {"id":"nova-cloud","name":"Cloudhaven","url":"https://cloud.novacode.win","category":"Cloud infrastructure"},
+    {"id":"nova-flow","name":"Relay","url":"https://relay.novacode.win","category":"Workflow automation"},
+    {"id":"nova-vault","name":"Obsidian","url":"https://vault.novacode.win","category":"Digital asset vault"},
+    {"id":"nova-identity","name":"Persona","url":"https://identity.novacode.win","category":"Identity and access"},
+    {"id":"nova-book","name":"Ledger","url":"https://ledger.novacode.win","category":"Knowledge and organization"},
+    {"id":"nova-test","name":"Proof","url":"https://proof.novacode.win","category":"Testing and verification"},
+    {"id":"nova-forge","name":"Foundry","url":"https://forge.novacode.win","category":"Developer tools"},
+    {"id":"nova-fleet","name":"Launchpad","url":"https://fleet.novacode.win","category":"Fleet operations"},
+    {"id":"nova-code","name":"Syntax","url":"https://code.novacode.win","category":"Development environment"},
+    {"id":"nova-sweep","name":"Sentinel","url":"https://sweep.novacode.win","category":"Security operations"},
+    {"id":"nova-iq","name":"Prism","url":"https://iq.novacode.win","category":"AI intelligence"},
+    {"id":"nova-graph","name":"Atlas","url":"https://graph.novacode.win","category":"Connected data"},
+    {"id":"nova-hub","name":"Common","url":"https://hub.novacode.win","category":"Community and integrations"},
+    {"id":"bidworld-nexus","name":"BidWorld","url":"https://bidworld.novacode.win","category":"Business marketplace"},
+    {"id":"nova-events","name":"Gather","url":"https://events.novacode.win","category":"Events and experiences"},
+]
+APP_IDS = {item["id"] for item in APP_CATALOG}
+VERSION_SLOTS = [{"version": n, "label": f"NOVA {n}"} for n in range(1, 11)]
+SESSION_SECONDS = 60 * 60 * 24 * 30
+PASSWORD_ROUNDS = 210_000
+AUTH_WINDOW = 900
+AUTH_LIMIT = 10
+BOUNTY_HOSTS = {"hackerone.com", "bugcrowd.com", "intigriti.com", "yeswehack.com", "immunefi.com", "hackenproof.com"}
+SEVERITIES = {"critical", "high", "medium", "low", "informational"}
+
+
+def now_text():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def json_response(data, status=200, headers=None):
+    final_headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if headers:
+        final_headers.update(headers)
+    return Response.json(data, status=status, headers=final_headers)
+
+
+def row_to_dict(row):
+    if row is None:
+        return None
+    if hasattr(row, "to_py"):
+        return row.to_py()
+    if isinstance(row, dict):
+        return row
+    try:
+        return dict(row)
+    except Exception:
+        keys = ("user_id", "email", "display_name", "role", "session_hash", "expires_at",
+                "workspace_id", "app_id", "name", "data_json", "created_at", "updated_at",
+                "backup_id", "version_no", "label", "program_id", "program_url", "policy_url",
+                "scope_version", "assets_json", "excluded_assets_json", "scope_review_status",
+                "expires_at", "finding_id", "asset", "title", "severity", "summary", "status",
+                "source_type", "snapshot_id", "source_url", "candidate_assets_json", "review_status",
+                "task_id", "kind", "payload_json", "result_json", "entry_hash", "count")
+        return {key: row[key] for key in keys if _has_key(row, key)}
+
+
+def _has_key(row, key):
+    try:
+        return row[key] is not None
+    except Exception:
+        try:
+            return getattr(row, key) is not None
+        except Exception:
+            return False
+
+
+def json_value(value, fallback):
+    try:
+        return json.loads(value or "")
+    except Exception:
+        return fallback
+
+
+def safe_user(row):
+    if not row:
+        return None
+    return {"user_id": row["user_id"], "email": row["email"],
+            "display_name": row["display_name"], "role": row["role"]}
+
+
+class PolicyText(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() in {"script", "style", "noscript", "svg"}:
+            self.skip += 1
+
+    def handle_endtag(self, tag):
+        if tag.lower() in {"script", "style", "noscript", "svg"} and self.skip:
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if not self.skip and data.strip():
+            self.parts.append(data.strip())
+
+
+class Default(WorkerEntrypoint):
+    async def db_first(self, sql, *params):
+        statement = self.env.DB.prepare(sql)
+        if params:
+            statement = statement.bind(*params)
+        row = await statement.first()
+        return row_to_dict(row)
+
+    async def db_all(self, sql, *params):
+        statement = self.env.DB.prepare(sql)
+        if params:
+            statement = statement.bind(*params)
+        result = await statement.all()
+        rows = result.results
+        if hasattr(rows, "to_py"):
+            rows = rows.to_py()
+        return [row_to_dict(row) for row in rows]
+
+    async def db_run(self, sql, *params):
+        statement = self.env.DB.prepare(sql)
+        if params:
+            statement = statement.bind(*params)
+        return await statement.run()
+
+    async def audit(self, user_id, action, target, details):
+        previous_row = await self.db_first("SELECT entry_hash FROM audit_log ORDER BY audit_id DESC LIMIT 1")
+        previous = previous_row["entry_hash"] if previous_row else "GENESIS"
+        at = now_text()
+        body = json.dumps([user_id or "", at, action, target, details], sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256((previous + body).encode()).hexdigest()
+        await self.db_run(
+            "INSERT INTO audit_log(user_id,at,action,target,details_json,previous_hash,entry_hash) VALUES(?,?,?,?,?,?,?)",
+            user_id or "", at, action, target, json.dumps(details, separators=(",", ":")), previous, digest,
+        )
+
+    async def read_body(self, request):
+        try:
+            length = int(request.headers.get("content-length") or "0")
+        except Exception:
+            length = 0
+        if length > 65536:
+            raise ValueError("request body too large")
+        data = await request.json()
+        if not isinstance(data, dict):
+            raise ValueError("request body must be an object")
+        return data
+
+    def origin_allowed(self, request):
+        origin = request.headers.get("origin") or ""
+        if not origin:
+            return False
+        parsed = urlparse(origin)
+        host = (parsed.hostname or "").lower()
+        return parsed.scheme == "https" and (host == "novacode.win" or host.endswith(".novacode.win"))
+
+    def session_token(self, request):
+        for item in (request.headers.get("cookie") or "").split(";"):
+            key, sep, value = item.strip().partition("=")
+            if sep and key == "nova_session":
+                return value
+        return ""
+
+    async def current_user(self, request):
+        token = self.session_token(request)
+        if not token:
+            return None
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        row = await self.db_first(
+            "SELECT u.user_id,u.email,u.display_name,u.role FROM sessions s JOIN users u ON u.user_id=s.user_id WHERE s.session_hash=? AND s.expires_at>?",
+            token_hash, int(time.time()),
+        )
+        return row
+
+    async def require_user(self, request):
+        user = await self.current_user(request)
+        if not user:
+            return None, json_response({"error": "authentication_required"}, 401)
+        return user, None
+
+    def cookie(self, token, max_age=SESSION_SECONDS):
+        domain = getattr(self.env, "COOKIE_DOMAIN", ".novacode.win") or ".novacode.win"
+        domain = str(domain).strip()
+        if not re.fullmatch(r"\.?[a-zA-Z0-9.-]+", domain):
+            domain = ".novacode.win"
+        return f"nova_session={token}; Path=/; Domain={domain}; HttpOnly; Secure; SameSite=Lax; Max-Age={max_age}"
+
+    async def rate_limit(self, key, limit=AUTH_LIMIT):
+        now = int(time.time())
+        hashed = hashlib.sha256(key.encode()).hexdigest()
+        row = await self.db_first("SELECT attempts,window_started FROM auth_attempts WHERE attempt_key=?", hashed)
+        if not row or now - int(row["window_started"]) >= AUTH_WINDOW:
+            await self.db_run(
+                "INSERT INTO auth_attempts(attempt_key,attempts,window_started) VALUES(?,?,?) ON CONFLICT(attempt_key) DO UPDATE SET attempts=excluded.attempts,window_started=excluded.window_started",
+                hashed, 1, now,
+            )
+            return True
+        if int(row["attempts"]) >= limit:
+            return False
+        await self.db_run("UPDATE auth_attempts SET attempts=attempts+1 WHERE attempt_key=?", hashed)
+        return True
+
+    def hash_password(self, password, salt):
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PASSWORD_ROUNDS, dklen=32)
+        return digest.hex()
+
+    async def new_session(self, user_id):
+        token = secrets.token_urlsafe(32)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        await self.db_run("INSERT INTO sessions(session_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
+                          token_hash, user_id, int(time.time()) + SESSION_SECONDS, now_text())
+        return token
+
+    async def auth_register(self, request):
+        if not self.origin_allowed(request):
+            return json_response({"error": "trusted_origin_required"}, 403)
+        data = await self.read_body(request)
+        email = str(data.get("email", "")).strip().lower()
+        password = str(data.get("password", ""))
+        display_name = str(data.get("display_name", "")).strip() or email.split("@", 1)[0]
+        if not await self.rate_limit("register:" + (request.headers.get("cf-connecting-ip") or "unknown"), 5):
+            return json_response({"error": "registration_rate_limited"}, 429)
+        if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            return json_response({"error": "invalid_email"}, 400)
+        if len(password) < 12 or len(password) > 128:
+            return json_response({"error": "password_must_be_12_to_128_characters"}, 400)
+        if len(display_name) > 80:
+            return json_response({"error": "display_name_too_long"}, 400)
+        existing = await self.db_first("SELECT user_id FROM users WHERE email=?", email)
+        if existing:
+            return json_response({"error": "account_exists"}, 409)
+        salt = secrets.token_bytes(16)
+        password_hash = self.hash_password(password, salt)
+        user_id = str(uuid.uuid4())
+        admin_email = (getattr(self.env, "ADMIN_EMAIL", "") or "").strip().lower()
+        role = "admin" if admin_email and email == admin_email else "user"
+        created = now_text()
+        await self.db_run(
+            "INSERT INTO users(user_id,email,display_name,password_hash,password_salt,role,created_at) VALUES(?,?,?,?,?,?,?)",
+            user_id, email, display_name, password_hash, salt.hex(), role, created,
+        )
+        token = await self.new_session(user_id)
+        await self.audit(user_id, "auth.register", user_id, {"role": role})
+        return json_response({"ok": True, "user": {"user_id": user_id, "email": email, "display_name": display_name, "role": role}}, 201,
+                             {"Set-Cookie": self.cookie(token)})
+
+    async def auth_login(self, request):
+        if not self.origin_allowed(request):
+            return json_response({"error": "trusted_origin_required"}, 403)
+        data = await self.read_body(request)
+        email = str(data.get("email", "")).strip().lower()
+        password = str(data.get("password", ""))
+        ip = request.headers.get("cf-connecting-ip") or "unknown"
+        if not await self.rate_limit("login:" + ip + ":" + email):
+            return json_response({"error": "too_many_attempts"}, 429)
+        row = await self.db_first("SELECT user_id,email,display_name,password_hash,password_salt,role FROM users WHERE email=?", email)
+        supplied = self.hash_password(password[:128], bytes.fromhex(row["password_salt"])) if row else self.hash_password(password[:128], b"nova-fixed-dummy-salt")
+        if not row or not secrets.compare_digest(supplied, row["password_hash"]):
+            return json_response({"error": "invalid_credentials"}, 401)
+        token = await self.new_session(row["user_id"])
+        await self.db_run("DELETE FROM auth_attempts WHERE attempt_key=?", hashlib.sha256(("login:" + ip + ":" + email).encode()).hexdigest())
+        await self.audit(row["user_id"], "auth.login", row["user_id"], {})
+        return json_response({"ok": True, "user": safe_user(row)}, 200, {"Set-Cookie": self.cookie(token)})
+
+    async def auth_logout(self, request):
+        if not self.origin_allowed(request):
+            return json_response({"error": "trusted_origin_required"}, 403)
+        token = self.session_token(request)
+        user = await self.current_user(request)
+        if token:
+            await self.db_run("DELETE FROM sessions WHERE session_hash=?", hashlib.sha256(token.encode()).hexdigest())
+        if user:
+            await self.audit(user["user_id"], "auth.logout", user["user_id"], {})
+        return json_response({"ok": True}, headers={"Set-Cookie": self.cookie("", 0)})
+
+    async def fetch(self, request):
+        try:
+            return await self.route(request)
+        except ValueError as exc:
+            return json_response({"error": str(exc)[:240]}, 400)
+        except Exception as exc:
+            print(json.dumps({"event":"request_error","path":urlparse(request.url).path,"error":type(exc).__name__}))
+            return json_response({"error": "internal_error"}, 500)
+
+    async def route(self, request):
+        parsed = urlparse(request.url)
+        path = parsed.path.rstrip("/") or "/"
+        method = request.method.upper()
+        if path == "/health":
+            return json_response({"ok": True, "service": "nova-command", "mode": "bounded-python-d1", "version": "1.0.0"})
+        if path == "/api/v1/auth/register" and method == "POST":
+            return await self.auth_register(request)
+        if path == "/api/v1/auth/login" and method == "POST":
+            return await self.auth_login(request)
+        if path == "/api/v1/auth/logout" and method == "POST":
+            return await self.auth_logout(request)
+        if path == "/api/v1/auth/me" and method == "GET":
+            user = await self.current_user(request)
+            return json_response({"user": safe_user(user)}) if user else json_response({"error":"authentication_required"},401)
+        user, denied = await self.require_user(request)
+        if denied:
+            return denied
+        uid = user["user_id"]
+        if path == "/api/v1/billing/plans" and method == "GET":
+            return json_response({"plans":[{"id":"default","monthlyPrice":0,"available":True},{"id":"basic","monthlyPrice":10,"available":False},{"id":"pro","monthlyPrice":30,"available":False}],"billingEnabled":False})
+        if path == "/api/v1/workspaces" and method == "GET":
+            return await self.list_workspaces(uid, parsed.query)
+        if path == "/api/v1/workspaces" and method == "POST":
+            return await self.create_workspace(request, user)
+        if path.startswith("/api/v1/workspaces/") and method == "PATCH":
+            return await self.update_workspace(request, user, path.rsplit("/",1)[-1])
+        if path == "/api/v1/apps" and method == "GET":
+            return await self.portfolio(uid)
+        if path == "/api/v1/backups/versions" and method == "GET":
+            return await self.backup_versions(uid, parsed.query)
+        if path == "/api/v1/backups" and method == "GET":
+            return await self.list_backups(uid, parsed.query)
+        if path == "/api/v1/backups" and method == "POST":
+            return await self.create_backup(request, user)
+        if path.startswith("/api/v1/backups/") and path.endswith("/restore") and method == "POST":
+            return await self.restore_backup(request, user, path.split("/")[-2])
+        if path == "/api/v1/bounty/policy/import" and method == "POST":
+            return await self.import_policy(request, user)
+        if path == "/api/v1/bounty/programs" and method == "GET":
+            return await self.list_programs(uid)
+        if path == "/api/v1/bounty/programs" and method == "POST":
+            return await self.create_program(request, user)
+        if path.startswith("/api/v1/bounty/programs/") and path.endswith("/review") and method == "POST":
+            return await self.review_program(request, user, path.split("/")[-2])
+        if path == "/api/v1/bounty/findings" and method == "GET":
+            return await self.list_findings(uid)
+        if path == "/api/v1/bounty/findings" and method == "POST":
+            return await self.create_finding(request, user)
+        if path == "/api/v1/bounty/stats" and method == "GET":
+            return await self.bounty_stats(uid)
+        if path == "/api/v1/bounty/targets" and method == "GET":
+            return await self.bounty_targets(uid)
+        if path == "/api/v1/entitlements/me" and method == "GET":
+            return json_response({"entitlements":[]})
+        if path == "/api/v1/command/agents" and method == "GET":
+            return json_response({"agents":[{"name":a,"domain":v.domain} for a,v in AGENTS.items()]})
+        if path == "/api/v1/command/tasks" and method == "GET":
+            rows = await self.db_all("SELECT task_id,kind,payload_json,status,result_json,created_at,updated_at FROM agent_tasks WHERE user_id=? ORDER BY created_at DESC LIMIT 100", uid)
+            return json_response({"tasks":[self.task_view(row) for row in rows]})
+        if path == "/api/v1/command/tasks" and method == "POST":
+            return await self.create_task(request,user)
+        if path == "/api/v1/command/overview" and method == "GET":
+            return await self.command_overview(uid)
+        if path == "/api/v1/command/policy/check" and method == "POST":
+            return await self.policy_check(request,user)
+        if path == "/api/v1/command/learning/run" and method == "POST":
+            return await self.learning_run(request,user)
+        if path == "/api/v1/admin/overview" and method == "GET":
+            return await self.admin_overview(user)
+        return json_response({"error":"not_found"},404)
+
+    def workspace_view(self, row):
+        return {"workspaceId":row["workspace_id"],"appId":row["app_id"],"name":row["name"],
+                "data":json_value(row["data_json"],{}),"createdAt":row["created_at"],"updatedAt":row["updated_at"]}
+
+    def backup_view(self, row):
+        return {"backupId":row["backup_id"],"workspaceId":row["workspace_id"],"appId":row["app_id"],
+                "version":int(row["version_no"]),"label":row["label"],"createdAt":row["created_at"],
+                "dataBytes":len(row["data_json"].encode())}
+
+    async def list_workspaces(self, uid, query):
+        from urllib.parse import parse_qs
+        app_id = parse_qs(query).get("app_id",[""])[0]
+        if app_id and app_id not in APP_IDS:
+            return json_response({"error":"unknown_app"},400)
+        rows = await self.db_all(
+            "SELECT workspace_id,app_id,name,data_json,created_at,updated_at FROM workspaces WHERE user_id=? AND (?='' OR app_id=?) ORDER BY updated_at DESC",
+            uid, app_id, app_id,
+        )
+        return json_response({"workspaces":[self.workspace_view(row) for row in rows]})
+
+    async def create_workspace(self, request, user):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        app_id = str(data.get("app_id", ""))
+        name = str(data.get("name", "")).strip()
+        content = data.get("data", {"entries":[]})
+        if app_id not in APP_IDS or not name or len(name)>120 or not isinstance(content,dict):
+            return json_response({"error":"invalid_workspace"},400)
+        serialized = json.dumps(content,separators=(",",":"))
+        if len(serialized.encode()) > 65536:
+            return json_response({"error":"workspace_data_too_large"},413)
+        workspace_id = str(uuid.uuid4()); now = now_text()
+        await self.db_run("INSERT INTO workspaces(workspace_id,user_id,app_id,name,data_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                          workspace_id,user["user_id"],app_id,name,serialized,now,now)
+        await self.audit(user["user_id"],"workspace.created",workspace_id,{"app_id":app_id})
+        row = await self.db_first("SELECT workspace_id,app_id,name,data_json,created_at,updated_at FROM workspaces WHERE workspace_id=? AND user_id=?",workspace_id,user["user_id"])
+        return json_response({"workspace":self.workspace_view(row)},201)
+
+    async def update_workspace(self, request, user, workspace_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        content = data.get("data")
+        if not isinstance(content,dict):
+            return json_response({"error":"workspace_data_must_be_an_object"},400)
+        serialized = json.dumps(content,separators=(",",":"))
+        if len(serialized.encode()) > 65536:
+            return json_response({"error":"workspace_data_too_large"},413)
+        now = now_text()
+        await self.db_run("UPDATE workspaces SET data_json=?,updated_at=? WHERE workspace_id=? AND user_id=?",
+                          serialized,now,workspace_id,user["user_id"])
+        row = await self.db_first("SELECT workspace_id,app_id,name,data_json,created_at,updated_at FROM workspaces WHERE workspace_id=? AND user_id=?",
+                                  workspace_id,user["user_id"])
+        if not row:
+            return json_response({"error":"workspace_not_found"},404)
+        await self.audit(user["user_id"],"workspace.updated",workspace_id,{"app_id":row["app_id"]})
+        return json_response({"workspace":self.workspace_view(row)})
+
+    async def portfolio(self, uid):
+        workspaces = await self.db_all("SELECT app_id,COUNT(*) AS count FROM workspaces WHERE user_id=? GROUP BY app_id",uid)
+        backup_rows = await self.db_all("SELECT app_id,COUNT(*) AS count,MAX(created_at) AS latest FROM workspace_backups WHERE user_id=? GROUP BY app_id",uid)
+        workspace_counts = {row["app_id"]:int(row["count"]) for row in workspaces}
+        backup_counts = {row["app_id"]:row for row in backup_rows}
+        apps = []
+        for app in APP_CATALOG:
+            backup = backup_counts.get(app["id"],{})
+            apps.append({**app,"workspaceCount":workspace_counts.get(app["id"],0),
+                         "backupCount":int(backup.get("count",0)),"latestBackup":backup.get("latest")})
+        versions = await self.backup_versions_data(uid, "")
+        bounty = await self.bounty_stats_data(uid)
+        return json_response({"apps":apps,"versions":versions,"bounty":bounty})
+
+    async def backup_versions_data(self, uid, app_id):
+        rows = await self.db_all(
+            "SELECT version_no,COUNT(*) AS count,MAX(created_at) AS latest FROM workspace_backups WHERE user_id=? AND (?='' OR app_id=?) GROUP BY version_no",
+            uid,app_id,app_id,
+        )
+        found = {int(row["version_no"]):row for row in rows}
+        result = []
+        for slot in VERSION_SLOTS:
+            row = found.get(slot["version"],{})
+            result.append({**slot,"backupCount":int(row.get("count",0)),"latestBackup":row.get("latest")})
+        return result
+
+    async def backup_versions(self, uid, query):
+        from urllib.parse import parse_qs
+        app_id = parse_qs(query).get("app_id",[""])[0]
+        if app_id and app_id not in APP_IDS:
+            return json_response({"error":"unknown_app"},400)
+        return json_response({"versions":await self.backup_versions_data(uid,app_id)})
+
+    async def list_backups(self, uid, query):
+        from urllib.parse import parse_qs
+        args = parse_qs(query); app_id = args.get("app_id",[""])[0]
+        workspace_id = args.get("workspace_id",[""])[0]
+        if app_id and app_id not in APP_IDS:
+            return json_response({"error":"unknown_app"},400)
+        rows = await self.db_all(
+            "SELECT backup_id,workspace_id,app_id,version_no,label,data_json,created_at FROM workspace_backups WHERE user_id=? AND (?='' OR app_id=?) AND (?='' OR workspace_id=?) ORDER BY created_at DESC LIMIT 200",
+            uid,app_id,app_id,workspace_id,workspace_id,
+        )
+        return json_response({"backups":[self.backup_view(row) for row in rows]})
+
+    async def create_backup(self, request, user, label_override=None):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        workspace_id = str(data.get("workspace_id", ""))
+        try:
+            version = int(data.get("version_no", 1))
+        except Exception:
+            version = 0
+        if version < 1 or version > 10:
+            return json_response({"error":"version_must_be_1_to_10"},400)
+        workspace = await self.db_first("SELECT workspace_id,app_id,data_json FROM workspaces WHERE workspace_id=? AND user_id=?",
+                                        workspace_id,user["user_id"])
+        if not workspace:
+            return json_response({"error":"workspace_not_found"},404)
+        backup_id = str(uuid.uuid4()); now = now_text()
+        label = label_override or str(data.get("label", "")).strip() or f"NOVA {version} snapshot"
+        await self.db_run("INSERT INTO workspace_backups(backup_id,user_id,workspace_id,app_id,version_no,label,data_json,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                          backup_id,user["user_id"],workspace_id,workspace["app_id"],version,label[:120],workspace["data_json"],now)
+        await self.audit(user["user_id"],"backup.created",backup_id,{"app_id":workspace["app_id"],"version":version})
+        row = await self.db_first("SELECT backup_id,workspace_id,app_id,version_no,label,data_json,created_at FROM workspace_backups WHERE backup_id=? AND user_id=?",backup_id,user["user_id"])
+        return json_response({"backup":self.backup_view(row)},201)
+
+    async def restore_backup(self, request, user, backup_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        if data.get("confirm") is not True:
+            return json_response({"error":"restore_confirmation_required"},400)
+        backup = await self.db_first("SELECT backup_id,workspace_id,app_id,version_no,data_json FROM workspace_backups WHERE backup_id=? AND user_id=?",backup_id,user["user_id"])
+        if not backup:
+            return json_response({"error":"backup_not_found"},404)
+        current = await self.db_first("SELECT data_json FROM workspaces WHERE workspace_id=? AND user_id=?",backup["workspace_id"],user["user_id"])
+        if not current:
+            return json_response({"error":"workspace_not_found"},404)
+        now = now_text(); safety_id = str(uuid.uuid4())
+        await self.db_run("INSERT INTO workspace_backups(backup_id,user_id,workspace_id,app_id,version_no,label,data_json,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                          safety_id,user["user_id"],backup["workspace_id"],backup["app_id"],int(backup["version_no"]),"Before restore",current["data_json"],now)
+        await self.db_run("UPDATE workspaces SET data_json=?,updated_at=? WHERE workspace_id=? AND user_id=?",
+                          backup["data_json"],now,backup["workspace_id"],user["user_id"])
+        await self.audit(user["user_id"],"backup.restored",backup_id,{"workspace_id":backup["workspace_id"],"safety_backup_id":safety_id})
+        return json_response({"ok":True,"workspace_id":backup["workspace_id"],"safety_backup_id":safety_id})
+
+    def canonical_host(self, value):
+        raw = str(value or "").strip().lower()
+        if not raw or len(raw)>300:
+            return ""
+        parsed = urlparse(raw if "://" in raw else "//"+raw)
+        host = (parsed.hostname or "").rstrip(".").lower()
+        if not host or ".." in host or re.fullmatch(r"[0-9.]+",host):
+            return ""
+        return host
+
+    def target_matches(self, target, rule):
+        wanted = self.canonical_host(rule.lstrip("*."))
+        candidate = self.canonical_host(target)
+        if not wanted or not candidate:
+            return False
+        if str(rule).strip().startswith("*."):
+            return candidate != wanted and candidate.endswith("."+wanted)
+        return candidate == wanted
+
+    def in_scope(self, asset, includes, excludes):
+        if any(self.target_matches(asset, rule) for rule in excludes):
+            return False
+        return any(self.target_matches(asset, rule) for rule in includes)
+
+    def program_view(self, row):
+        return {"programId":row["program_id"],"name":row["name"],"programUrl":row["program_url"],
+                "policyUrl":row["policy_url"],"policySnapshotId":row.get("policy_snapshot_id"),
+                "scopeVersion":row["scope_version"],"assets":json_value(row["assets_json"],[]),
+                "excludedAssets":json_value(row["excluded_assets_json"],[]),"expiresAt":row["expires_at"],
+                "scopeReviewStatus":row["scope_review_status"],"createdAt":row["created_at"]}
+
+    async def list_programs(self, uid):
+        rows = await self.db_all("SELECT * FROM bounty_programs WHERE user_id=? ORDER BY created_at DESC LIMIT 200",uid)
+        return json_response({"programs":[self.program_view(row) for row in rows]})
+
+    async def create_program(self, request, user):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        name = str(data.get("name", "")).strip()
+        program_url = str(data.get("program_url", "")).strip()
+        policy_url = str(data.get("policy_url", "")).strip()
+        scope_version = str(data.get("scope_version", "")).strip()
+        expires_at = str(data.get("expires_at", "")).strip()
+        assets = data.get("assets",[])
+        excluded = data.get("excluded_assets",[])
+        if isinstance(assets,str): assets = [line.strip() for line in assets.splitlines() if line.strip()]
+        if isinstance(excluded,str): excluded = [line.strip() for line in excluded.splitlines() if line.strip()]
+        if (not name or len(name)>120 or not scope_version or len(scope_version)>120 or
+            not program_url.startswith("https://") or len(program_url)>1000 or
+            not isinstance(assets,list) or not 1<=len(assets)<=500 or
+            not isinstance(excluded,list) or len(excluded)>500 or data.get("authorization_confirmed") is not True):
+            return json_response({"error":"invalid_program_or_authorization_required"},400)
+        if policy_url and not policy_url.startswith("https://"):
+            return json_response({"error":"policy_url_must_use_https"},400)
+        if not expires_at:
+            return json_response({"error":"scope_expiry_required"},400)
+        try:
+            expires_epoch = int(datetime.fromisoformat(expires_at.replace("Z","+00:00")).timestamp())
+        except Exception:
+            return json_response({"error":"invalid_expiry"},400)
+        if expires_epoch <= int(time.time()):
+            return json_response({"error":"scope_expired"},400)
+        clean_assets = []
+        for item in assets:
+            value = str(item).strip().lower()
+            if value.startswith("http://") or self.canonical_host(value).startswith(".") or not self.canonical_host(value):
+                return json_response({"error":"invalid_scope_asset"},400)
+            if value not in clean_assets: clean_assets.append(value)
+        clean_excluded = []
+        for item in excluded:
+            value = str(item).strip().lower()
+            if not self.canonical_host(value.lstrip("*.")):
+                return json_response({"error":"invalid_excluded_asset"},400)
+            if value not in clean_excluded: clean_excluded.append(value)
+        snapshot_id = str(data.get("policy_snapshot_id", "")).strip() or None
+        if snapshot_id:
+            snapshot = await self.db_first("SELECT snapshot_id FROM policy_snapshots WHERE snapshot_id=? AND user_id=?",snapshot_id,user["user_id"])
+            if not snapshot: return json_response({"error":"policy_snapshot_not_found"},404)
+        program_id = str(uuid.uuid4()); now=now_text()
+        await self.db_run("INSERT INTO bounty_programs(program_id,user_id,name,program_url,policy_url,policy_snapshot_id,scope_version,assets_json,excluded_assets_json,expires_at,authorization_confirmed_at,scope_review_status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                          program_id,user["user_id"],name,program_url,policy_url,snapshot_id,scope_version,
+                          json.dumps(clean_assets,separators=(",",":")),json.dumps(clean_excluded,separators=(",",":")),expires_at,now,"needs_review",now,now)
+        await self.audit(user["user_id"],"bounty.program.created",program_id,{"assets":len(clean_assets),"scope_version":scope_version,"review_status":"needs_review"})
+        row=await self.db_first("SELECT * FROM bounty_programs WHERE program_id=? AND user_id=?",program_id,user["user_id"])
+        return json_response({"program":self.program_view(row)},201)
+
+    async def review_program(self, request, user, program_id):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request)
+        status=str(data.get("scope_review_status", ""))
+        if status not in {"verified","revoked"} or data.get("review_confirmed") is not True:
+            return json_response({"error":"explicit_scope_review_required"},400)
+        row=await self.db_first("SELECT program_id FROM bounty_programs WHERE program_id=? AND user_id=?",program_id,user["user_id"])
+        if not row: return json_response({"error":"program_not_found"},404)
+        await self.db_run("UPDATE bounty_programs SET scope_review_status=?,updated_at=? WHERE program_id=? AND user_id=?",status,now_text(),program_id,user["user_id"])
+        await self.audit(user["user_id"],"bounty.program.scope_reviewed",program_id,{"status":status})
+        return json_response({"ok":True,"scope_review_status":status})
+
+    async def list_findings(self, uid):
+        rows=await self.db_all("SELECT finding_id,program_id,asset,title,severity,summary,status,source_type,created_at,updated_at FROM bounty_findings WHERE user_id=? ORDER BY created_at DESC LIMIT 500",uid)
+        findings=[{"findingId":r["finding_id"],"programId":r["program_id"],"asset":r["asset"],"title":r["title"],
+                   "severity":r["severity"],"summary":r["summary"],"status":r["status"],"sourceType":r["source_type"],
+                   "createdAt":r["created_at"],"updatedAt":r["updated_at"]} for r in rows]
+        return json_response({"findings":findings})
+
+    async def create_finding(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request)
+        program_id=str(data.get("program_id", "")); asset=str(data.get("asset", "")).strip()
+        title=str(data.get("title", "")).strip(); severity=str(data.get("severity", "informational")).lower()
+        summary=str(data.get("summary", "")).strip()
+        if not asset or len(asset)>500 or not title or len(title)>180 or severity not in SEVERITIES or not summary or len(summary)>8000:
+            return json_response({"error":"invalid_finding"},400)
+        program=await self.db_first("SELECT program_id,assets_json,excluded_assets_json,expires_at,scope_review_status FROM bounty_programs WHERE program_id=? AND user_id=?",program_id,user["user_id"])
+        if not program: return json_response({"error":"program_not_found"},404)
+        if int(datetime.fromisoformat(program["expires_at"].replace("Z","+00:00")).timestamp()) <= int(time.time()):
+            return json_response({"error":"scope_expired"},403)
+        includes=json_value(program["assets_json"],[]); excludes=json_value(program["excluded_assets_json"],[])
+        if not self.in_scope(asset,includes,excludes):
+            return json_response({"error":"asset_outside_declared_scope"},403)
+        finding_id=str(uuid.uuid4()); now=now_text()
+        source_type="agent_suggested" if data.get("source_type")=="agent_suggested" else "user_reported"
+        await self.db_run("INSERT INTO bounty_findings(finding_id,user_id,program_id,asset,title,severity,summary,status,source_type,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                          finding_id,user["user_id"],program_id,asset,title,severity,summary,"draft",source_type,now,now)
+        await self.audit(user["user_id"],"bounty.finding.recorded",finding_id,{"program_id":program_id,"severity":severity,"source_type":source_type})
+        return json_response({"finding":{"findingId":finding_id,"programId":program_id,"asset":asset,"title":title,
+                                          "severity":severity,"summary":summary,"status":"draft","sourceType":source_type,"createdAt":now}},201)
+
+    async def bounty_stats_data(self, uid):
+        now=now_text()
+        programs=await self.db_all("SELECT program_id,assets_json,expires_at,scope_review_status FROM bounty_programs WHERE user_id=?",uid)
+        active=[p for p in programs if p["expires_at"]>now and p["scope_review_status"]!="revoked"]
+        pending=sum(1 for p in programs if p["scope_review_status"]=="needs_review")
+        verified=sum(1 for p in programs if p["scope_review_status"]=="verified" and p["expires_at"]>now)
+        targets=sum(len(json_value(p["assets_json"],[])) for p in programs)
+        grouped=await self.db_all("SELECT severity,status,COUNT(*) AS count FROM bounty_findings WHERE user_id=? GROUP BY severity,status",uid)
+        by_severity={severity:0 for severity in SEVERITIES}; by_status={}
+        total=0
+        for row in grouped:
+            count=int(row["count"]); total+=count; by_severity[row["severity"]]=by_severity.get(row["severity"],0)+count
+            by_status[row["status"]]=by_status.get(row["status"],0)+count
+        return {"programsTotal":len(programs),"activePrograms":len(active),"scopeReviewRequired":pending,
+                "verifiedScopes":verified,"declaredTargets":targets,"findingsRecorded":total,
+                "findingsBySeverity":by_severity,"findingsByStatus":by_status,
+                "confirmedFindings":by_status.get("confirmed",0),"dataSource":"user-reported, authorized program records"}
+
+    async def bounty_stats(self, uid):
+        return json_response(await self.bounty_stats_data(uid))
+
+    async def bounty_targets(self, uid):
+        programs=await self.db_all("SELECT program_id,name,scope_version,assets_json,excluded_assets_json,expires_at,scope_review_status FROM bounty_programs WHERE user_id=? ORDER BY created_at DESC",uid)
+        targets=[]
+        for program in programs:
+            for asset in json_value(program["assets_json"],[]):
+                targets.append({"programId":program["program_id"],"program":program["name"],"scopeVersion":program["scope_version"],
+                                "asset":asset,"scope":"included","expiresAt":program["expires_at"],"reviewStatus":program["scope_review_status"]})
+            for asset in json_value(program["excluded_assets_json"],[]):
+                targets.append({"programId":program["program_id"],"program":program["name"],"scopeVersion":program["scope_version"],
+                                "asset":asset,"scope":"excluded","expiresAt":program["expires_at"],"reviewStatus":program["scope_review_status"]})
+        return json_response({"targets":targets})
+
+    async def import_policy(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request); source_url=str(data.get("policy_url","")).strip()
+        parsed=urlparse(source_url); host=(parsed.hostname or "").lower()
+        allowed=any(host==domain or host.endswith("."+domain) for domain in BOUNTY_HOSTS)
+        if parsed.scheme!="https" or not allowed or parsed.username or parsed.password:
+            return json_response({"error":"policy_source_must_be_a_supported_bounty_platform_url"},400)
+        try:
+            from js import fetch
+            from pyodide.ffi import to_js
+            response=await fetch(source_url,to_js({"redirect":"manual","headers":{"Accept":"text/html,text/plain"}}))
+            if int(response.status)!=200:
+                return json_response({"error":"policy_source_not_public_or_redirected","status":int(response.status)},422)
+            length=response.headers.get("content-length") or "0"
+            if length.isdigit() and int(length)>1_000_000:
+                return json_response({"error":"policy_source_too_large"},413)
+            source=await response.text()
+        except Exception:
+            return json_response({"error":"policy_source_unavailable"},422)
+        if len(source)>1_000_000: source=source[:1_000_000]
+        parser=PolicyText()
+        try: parser.feed(source)
+        except Exception: pass
+        plain=" ".join(parser.parts)
+        if not plain: plain=re.sub(r"<[^>]+>"," ",source)
+        plain=html.unescape(re.sub(r"\s+"," ",plain)).strip()
+        candidates=set()
+        for match in re.findall(r"(?:https?://)?(?:\*\.)?([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,})",source):
+            candidate=match.lower().rstrip(".")
+            if candidate not in BOUNTY_HOSTS and not any(candidate.endswith("."+site) for site in BOUNTY_HOSTS): candidates.add(candidate)
+        candidate_list=sorted(candidates)[:200]
+        snapshot_id=str(uuid.uuid4()); now=now_text(); digest=hashlib.sha256(source.encode()).hexdigest()
+        excerpt=plain[:40000]
+        await self.db_run("INSERT INTO policy_snapshots(snapshot_id,user_id,source_url,source_host,content_hash,excerpt,candidate_assets_json,review_status,fetched_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                          snapshot_id,user["user_id"],source_url,host,digest,excerpt,json.dumps(candidate_list),"needs_review",now)
+        await self.audit(user["user_id"],"bounty.policy.imported",snapshot_id,{"host":host,"candidate_count":len(candidate_list),"review_required":True})
+        return json_response({"policySnapshotId":snapshot_id,"sourceUrl":source_url,"sourceHost":host,"fetchedAt":now,
+                              "contentHash":digest,"candidateAssets":candidate_list,"reviewRequired":True,
+                              "excerpt":excerpt[:12000]},201)
+
+    def task_view(self, row):
+        return {"id":row["task_id"],"kind":row["kind"],"payload":json_value(row["payload_json"],{}),
+                "status":row["status"],"result":json_value(row["result_json"],{}),
+                "created":row["created_at"],"updated":row["updated_at"]}
+
+    async def create_task(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request); kind=str(data.get("kind", "")); payload=data.get("payload",{})
+        allowed={"agent_plan","growth_plan","security_review","bounty_plan","swarm_review"}
+        if kind not in allowed or not isinstance(payload,dict) or len(json.dumps(payload).encode())>16000:
+            return json_response({"error":"unsupported_task_or_payload"},400)
+        default_agent="seo" if kind=="growth_plan" else "security" if kind in {"security_review","bounty_plan"} else "product"
+        agent=str(payload.get("agent",default_agent))
+        if kind!="swarm_review" and agent not in AGENTS:
+            return json_response({"error":"unknown_agent"},400)
+        program_id=str(payload.get("program_id", ""))
+        program=None
+        if program_id:
+            program=await self.db_first("SELECT program_id,name,scope_version,assets_json,expires_at,scope_review_status FROM bounty_programs WHERE program_id=? AND user_id=?",program_id,user["user_id"])
+            if not program: return json_response({"error":"program_not_found"},404)
+            payload={**payload,"program":{"id":program["program_id"],"name":program["name"],"scope_version":program["scope_version"],
+                                            "assets":json_value(program["assets_json"],[]),"review_status":program["scope_review_status"],"expires_at":program["expires_at"]}}
+        if kind in {"security_review","bounty_plan"} and not program_id:
+            return json_response({"error":"program_scope_required"},400)
+        task_id=str(uuid.uuid4()); now=now_text()
+        if kind=="swarm_review":
+            agents=["security","intelligence","engineering","fleet"]
+            result={"type":"bounded_swarm_plan","agents":[run_agent(name,payload) for name in agents],"external_actions":False,
+                    "note":"This run plans from supplied evidence; it does not probe or change external systems."}
+        else:
+            result=run_agent(agent,payload)
+        status="approval_required" if kind in {"security_review","bounty_plan"} else "completed"
+        if status=="approval_required":
+            result={**result,"status":"approval_required","scope_review_status":program["scope_review_status"],
+                    "external_scan_started":False,"required_action":"A human must review the stored program scope and approve a specific low-impact check."}
+        await self.db_run("INSERT INTO agent_tasks(task_id,user_id,kind,payload_json,status,result_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                          task_id,user["user_id"],kind,json.dumps(payload,separators=(",",":")),status,json.dumps(result,separators=(",",":")),now,now)
+        await self.audit(user["user_id"],"agent.task.created",task_id,{"kind":kind,"agent":agent,"external_actions":False})
+        return json_response({"id":task_id,"kind":kind,"status":status,"result":result},202)
+
+    async def command_overview(self, uid):
+        tasks=await self.db_all("SELECT status,COUNT(*) AS count FROM agent_tasks WHERE user_id=? GROUP BY status",uid)
+        experiments=await self.db_first("SELECT COUNT(*) AS count FROM experiments WHERE user_id=?",uid)
+        audits=await self.db_first("SELECT COUNT(*) AS count FROM audit_log WHERE user_id=?",uid)
+        return json_response({"tasks":{row["status"]:int(row["count"]) for row in tasks},
+                              "experiments":int(experiments["count"] if experiments else 0),
+                              "audit_entries":int(audits["count"] if audits else 0)})
+
+    async def policy_check(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request); action=str(data.get("action", "")); result=evaluate(action,data.get("approval"))
+        await self.audit(user["user_id"],"policy.check",action,result)
+        return json_response(result)
+
+    async def learning_run(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request)
+        try:
+            evaluation=evaluate_observations(str(data["agent"]),float(data["baseline"]),data["observations"],str(data.get("note","")),max_rounds=3)
+        except Exception as exc:
+            return json_response({"error":str(exc)[:240]},400)
+        now=now_text(); results=[]
+        for item in evaluation["results"]:
+            experiment_id=str(uuid.uuid4())
+            notes=f"{str(data.get('note',''))[:300]} | evidence=caller-measured | round={item['round']}"
+            await self.db_run("INSERT INTO experiments(experiment_id,user_id,agent,baseline,candidate,outcome,notes,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                              experiment_id,user["user_id"],evaluation["agent"],item["baseline"],item["candidate"],item["outcome"],notes,now)
+            results.append({"id":experiment_id,**item})
+        await self.audit(user["user_id"],"learning.run",evaluation["agent"],{"rounds":len(results),"code_modified":False})
+        return json_response({"agent":evaluation["agent"],"rounds":len(results),"final_score":evaluation["final_score"],
+                              "results":results,"code_modified":False,"source":"caller-measured observations"})
+
+    async def admin_overview(self, user):
+        if user["role"]!="admin": return json_response({"error":"admin_required"},403)
+        users=await self.db_first("SELECT COUNT(*) AS count FROM users")
+        workspaces=await self.db_first("SELECT COUNT(*) AS count FROM workspaces")
+        programs=await self.db_first("SELECT COUNT(*) AS count FROM bounty_programs")
+        findings=await self.db_first("SELECT COUNT(*) AS count FROM bounty_findings WHERE status='draft'")
+        return json_response({"identity":{"users":int(users["count"]),"workspaces":int(workspaces["count"])},
+                              "billing":{"activeSubscriptions":0,"billingEnabled":False,"billingMode":"disabled"},
+                              "bounty":{"programs":int(programs["count"]),"draftFindings":int(findings["count"])},
+                              "apps":APP_CATALOG})

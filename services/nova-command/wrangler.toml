@@ -1,0 +1,19 @@
+name = "nova-command"
+main = "worker.py"
+compatibility_date = "2026-12-14"
+compatibility_flags = ["python_workers"]
+workers_dev = true
+
+[vars]
+COOKIE_DOMAIN = ".novacode.win"
+ADMIN_EMAIL = "echolsbrysonkyle@gmail.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nova-platform-data"
+database_id = "0b46b4d5-8bcf-48cd-b569-04738004c35d"
+migrations_dir = "migrations"
+
+[[routes]]
+pattern = "api.novacode.win"
+custom_domain = true

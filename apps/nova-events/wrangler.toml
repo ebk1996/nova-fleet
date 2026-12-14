@@ -4,6 +4,8 @@ main = "src/index.js"
 compatibility_date = "2026-12-12"
 
 [vars]
+PLATFORM_API_URL = "https://api.novacode.win"
+
 APP_NAME = "NovaEvents"
 CONTACT_EMAIL = "thebigbadwolf669@gmail.com"
 
