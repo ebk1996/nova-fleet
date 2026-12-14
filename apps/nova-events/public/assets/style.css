@@ -110,3 +110,4 @@ h1{letter-spacing:-3px}.hero-core,.hero-orbit{opacity:.22}
 .app-grid,.feature-grid{grid-template-columns:1fr}
 .section-heading{align-items:start;gap:15px;flex-direction:column}
 }
+.brand-mark .nova-brand-mark{display:block;width:27px;height:27px;fill:none;stroke:#07131c;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}.brand-mark .nova-brand-mark .orbit{stroke:#e5fffa;stroke-width:1.25;opacity:.9}.brand-mark .nova-brand-mark circle{fill:#e5fffa;stroke:none}
