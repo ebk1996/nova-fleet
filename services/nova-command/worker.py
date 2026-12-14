@@ -251,8 +251,10 @@ class Default(WorkerEntrypoint):
         salt = secrets.token_bytes(16)
         password_hash = self.hash_password(password, salt)
         user_id = str(uuid.uuid4())
-        admin_email = (getattr(self.env, "ADMIN_EMAIL", "") or "").strip().lower()
-        role = "admin" if admin_email and email == admin_email else "user"
+        # Registration does not prove mailbox ownership. Never grant admin from
+        # a caller-supplied email; promote administrators through a verified
+        # out-of-band identity process.
+        role = "user"
         created = now_text()
         await self.db_run(
             "INSERT INTO users(user_id,email,display_name,password_hash,password_salt,role,created_at) VALUES(?,?,?,?,?,?,?)",
