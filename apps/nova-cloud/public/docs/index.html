@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en" style="--app-accent:#38bdf8;--app-accent2:#818cf8">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloudhaven API docs | NOVA</title>
+<meta name="description" content="Connect to the Cloudhaven API: quickstart, examples and endpoint reference.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/assets/nova-dashboard.css">
+<link rel="stylesheet" href="/assets/nova-dashboard-brand.css">
+<style>
+.docs h2{font-size:22px;letter-spacing:-.02em;margin:0 0 12px}.docs h3{font-size:14px;margin:22px 0 8px}
+.docs p,.docs li{color:var(--muted);font-size:14px;line-height:1.7}.docs strong{color:var(--text)}
+.docs pre{background:#070d18;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:12px;line-height:1.6;color:#dbe7f7}
+.docs code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.docs .scroll{overflow-x:auto}.docs table{width:100%;border-collapse:collapse;font-size:13px}.docs th,.docs td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--muted);vertical-align:top}.docs th{color:var(--text)}
+.toc{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}
+</style>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span>Cloudhaven</span></a><nav><a href="/">Product home</a><a href="/dashboard/">Dashboard</a><a href="/dashboard/#pricing-panel">Plans</a></nav></header>
+<main class="wrap docs">
+<section class="intro"><p class="eyebrow">Cloud infrastructure · API</p><h1>Cloudhaven API</h1><p>A unified place to understand environments, services, deployments and cloud operations. The API lets your own scripts and tools read and write the same private workspace you see in the dashboard.</p>
+<nav class="toc"><a href="#why">Why use it</a><a href="#plans">What each plan includes</a><a href="#connect">Connect in 4 steps</a><a href="#code">Python and JavaScript</a><a href="#reference">Reference</a><a href="#errors">Errors and limits</a></nav></section>
+
+<section class="panel" id="why"><h2>Why connect</h2>
+<p><strong>See the shape of your cloud.</strong> Typing everything into a dashboard only works while you remember to. With the API, the tools you already use can keep it current:</p>
+<ul>
+<li><strong>Map environments:</strong> create items from a script, form or scheduled job instead of copying them by hand.</li>
+<li><strong>Follow service and release changes:</strong> pull your workspace into reports or your own views.</li>
+<li><strong>Clarify ownership and next steps:</strong> on Basic and Pro, snapshot before a risky change and restore if it goes wrong.</li>
+</ul></section>
+
+<section class="panel" id="plans"><h2>What each plan includes</h2><div class="scroll"><table>
+<tr><th>Capability</th><th>Free</th><th>Basic $10/mo</th><th>Pro $30/mo</th></tr>
+<tr><td>Read and write workspaces in all 16 products</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Ten version slots, snapshot and restore</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>NOVA Command planning tasks</td><td>No</td><td>No</td><td>Yes</td></tr>
+<tr><td>Bounty program scope and finding records</td><td>No</td><td>No</td><td>Yes</td></tr>
+</table></div>
+<p>One subscription applies to every product. <a href="/dashboard/#pricing-panel">Choose a plan</a>.</p></section>
+
+<section class="panel" id="connect"><h2>Connect in 4 steps</h2>
+<p><strong>Base URL:</strong> <code>https://api.novacode.win/api/v1</code>. Requests and responses are JSON.</p>
+<p><strong>Authentication:</strong> signing in returns a <code>nova_session</code> cookie that lasts 30 days. Send it with every request. There are no API keys yet, so keep your password and cookie file out of source control.</p>
+<p><strong>Required header:</strong> every <code>POST</code> and <code>PATCH</code> must send <code>Origin: https://cloud.novacode.win</code>, or you get <code>403 trusted_origin_required</code>.</p>
+<h3>1. Sign in (create your account in the dashboard first)</h3>
+<pre><code>export NOVA_EMAIL="you@example.com"
+read -rs NOVA_PASSWORD && export NOVA_PASSWORD
+
+curl -c nova.cookies https://api.novacode.win/api/v1/auth/login \
+  -H "Origin: https://cloud.novacode.win" -H "Content-Type: application/json" \
+  -d "{\"email\":\"$NOVA_EMAIL\",\"password\":\"$NOVA_PASSWORD\"}"</code></pre>
+<p>If your password contains <code>"</code> or <code>\</code>, use the Python example below, which escapes it for you.</p>
+<h3>2. Check who you are and what your plan allows</h3>
+<pre><code>curl -b nova.cookies https://api.novacode.win/api/v1/entitlements/me</code></pre>
+<pre><code>{"plan": "basic", "subscribed": true, "features": ["all_apps", "workspace_export", "workspace_import", "backups"], ...}</code></pre>
+<h3>3. Create a workspace</h3>
+<pre><code>curl -b nova.cookies https://api.novacode.win/api/v1/workspaces \
+  -H "Origin: https://cloud.novacode.win" -H "Content-Type: application/json" \
+  -d '{"app_id":"nova-cloud","name":"From the API","data":{"entries":[
+        {"id":"1","area":"Environments","title":"First item","details":"","status":"open"}]}}'</code></pre>
+<p>The response contains <code>workspace.workspaceId</code>. Reload your <a href="/dashboard/">dashboard</a> and the item is there.</p>
+<h3>4. Read it back</h3>
+<pre><code>curl -b nova.cookies "https://api.novacode.win/api/v1/workspaces?app_id=nova-cloud"</code></pre>
+</section>
+
+<section class="panel" id="code"><h2>Python and JavaScript</h2>
+<p>Both add an item to your newest workspace. <code>PATCH</code> replaces the whole <code>data</code> object, so read it, change it, then write it back.</p>
+<h3>Python 3 (standard library only)</h3>
+<pre><code>import json, os, urllib.request, uuid
+from http.cookiejar import CookieJar
+
+BASE = os.environ.get("NOVA_API", "https://api.novacode.win/api/v1")
+opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(CookieJar()))
+
+def call(method, path, body=None):
+    request = urllib.request.Request(
+        BASE + path, method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Origin": "https://cloud.novacode.win", "Content-Type": "application/json",
+                 "User-Agent": "nova-client/1.0"})
+    with opener.open(request) as response:
+        return json.load(response)
+
+call("POST", "/auth/login", {"email": os.environ["NOVA_EMAIL"], "password": os.environ["NOVA_PASSWORD"]})
+workspace = call("GET", "/workspaces?app_id=nova-cloud")["workspaces"][0]
+data = workspace["data"]
+data.setdefault("entries", []).append({"id": str(uuid.uuid4()), "area": "Environments",
+    "title": "Added by Python", "details": "", "status": "open"})
+call("PATCH", "/workspaces/" + workspace["workspaceId"], {"data": data})
+print("Saved to", workspace["name"])</code></pre>
+<h3>JavaScript (Node 20 or newer)</h3>
+<pre><code>const BASE = process.env.NOVA_API ?? "https://api.novacode.win/api/v1";
+let cookie = "";
+
+async function call(method, path, body) {
+  const response = await fetch(BASE + path, {
+    method,
+    headers: { Origin: "https://cloud.novacode.win", "Content-Type": "application/json", Cookie: cookie },
+    body: body && JSON.stringify(body),
+  });
+  cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+  const payload = await response.json();
+  if (!response.ok) throw new Error(`${response.status} ${payload.error}`);
+  return payload;
+}
+
+await call("POST", "/auth/login", { email: process.env.NOVA_EMAIL, password: process.env.NOVA_PASSWORD });
+const { workspaces: [workspace] } = await call("GET", "/workspaces?app_id=nova-cloud");
+const entries = [...(workspace.data.entries ?? []),
+  { id: crypto.randomUUID(), area: "Environments", title: "Added by Node", details: "", status: "open" }];
+await call("PATCH", `/workspaces/${workspace.workspaceId}`, { data: { ...workspace.data, entries } });
+console.log("Saved to", workspace.name);</code></pre>
+<p>Call the API from a server or script. It does not send CORS headers, so browser code on other websites cannot call it.</p></section>
+
+<section class="panel" id="reference"><h2>Endpoint reference</h2><div class="scroll"><table>
+<tr><th>Method and path</th><th>Plan</th><th>Body or query</th><th>Returns</th></tr>
+<tr><td><code>POST /auth/register</code></td><td>None</td><td><code>email, password, display_name</code></td><td>Account and cookie</td></tr>
+<tr><td><code>POST /auth/login</code></td><td>None</td><td><code>email, password</code></td><td>Account and cookie</td></tr>
+<tr><td><code>POST /auth/logout</code></td><td>Any</td><td>None</td><td>Ends the session</td></tr>
+<tr><td><code>GET /auth/me</code></td><td>Any</td><td>None</td><td>Your account</td></tr>
+<tr><td><code>GET /billing/plans</code></td><td>None</td><td>None</td><td>Prices and availability</td></tr>
+<tr><td><code>POST /billing/checkout</code></td><td>Any</td><td><code>plan</code>: <code>basic</code> or <code>pro</code></td><td><code>checkout_url</code> to open in a browser</td></tr>
+<tr><td><code>POST /billing/portal</code></td><td>Subscriber</td><td>None</td><td><code>portal_url</code></td></tr>
+<tr><td><code>GET /entitlements/me</code></td><td>Any</td><td>None</td><td>Plan, features, renewal date</td></tr>
+<tr><td><code>GET /workspaces</code></td><td>Any</td><td><code>?app_id=</code></td><td><code>workspaces[]</code></td></tr>
+<tr><td><code>POST /workspaces</code></td><td>Any</td><td><code>app_id, name, data</code></td><td><code>workspace</code></td></tr>
+<tr><td><code>PATCH /workspaces/{id}</code></td><td>Any</td><td><code>data</code></td><td><code>workspace</code></td></tr>
+<tr><td><code>GET /apps</code></td><td>Any</td><td>None</td><td>All products with your counts</td></tr>
+<tr><td><code>GET /backups/versions</code></td><td>Basic</td><td><code>?app_id=</code></td><td>Ten slots</td></tr>
+<tr><td><code>GET /backups</code></td><td>Basic</td><td><code>?app_id=&amp;workspace_id=</code></td><td><code>backups[]</code></td></tr>
+<tr><td><code>POST /backups</code></td><td>Basic</td><td><code>workspace_id, version_no</code> (1 to 10), <code>label</code></td><td><code>backup</code></td></tr>
+<tr><td><code>POST /backups/{id}/restore</code></td><td>Basic</td><td><code>{"confirm": true}</code></td><td>Restores, after a safety snapshot</td></tr>
+<tr><td><code>GET /command/tasks</code></td><td>Pro</td><td>None</td><td><code>tasks[]</code></td></tr>
+<tr><td><code>POST /command/tasks</code></td><td>Pro</td><td><code>{"kind":"agent_plan","payload":{"agent":"product","goal":"..."}}</code></td><td>A planning result. No external actions are taken.</td></tr>
+<tr><td><code>GET, POST /bounty/programs</code></td><td>Pro</td><td><code>name, program_url, scope_version, expires_at, assets[], authorization_confirmed</code></td><td>Program scope records</td></tr>
+<tr><td><code>GET, POST /bounty/findings</code></td><td>Pro</td><td><code>program_id, asset, title, severity, summary</code></td><td>Draft findings</td></tr>
+<tr><td><code>GET /bounty/stats</code>, <code>/bounty/targets</code></td><td>Pro</td><td>None</td><td>Summaries</td></tr>
+</table></div></section>
+
+<section class="panel" id="errors"><h2>Errors and limits</h2>
+<p>Errors look like <code>{"error": "code"}</code>.</p><div class="scroll"><table>
+<tr><th>Status</th><th>Code</th><th>What to do</th></tr>
+<tr><td>401</td><td><code>authentication_required</code></td><td>Sign in again and send the cookie.</td></tr>
+<tr><td>403</td><td><code>trusted_origin_required</code></td><td>Add the <code>Origin</code> header.</td></tr>
+<tr><td>403</td><td><code>subscription_required</code></td><td>The response names the <code>minimum_plan</code>.</td></tr>
+<tr><td>409</td><td><code>already_subscribed</code></td><td>Use the billing portal to change plans.</td></tr>
+<tr><td>413</td><td><code>workspace_data_too_large</code></td><td>Keep each workspace's data under 64 KB.</td></tr>
+<tr><td>429</td><td><code>too_many_attempts</code></td><td>Login allows 10 tries, and registration 5, per 15 minutes.</td></tr>
+<tr><td>503</td><td><code>billing_not_configured</code>, <code>checkout_unavailable</code></td><td>Payments are unavailable. Nothing was charged.</td></tr>
+</table></div></section>
+</main>
+</body>
+</html>

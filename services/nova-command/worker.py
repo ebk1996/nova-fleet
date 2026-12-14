@@ -57,6 +57,21 @@ def json_response(data, status=200, headers=None):
     return Response.json(data, status=status, headers=final_headers)
 
 
+def js_options(options):
+    """Turn a Python dict into a plain JS object. Without dict_converter it can
+    arrive as a JS Map, and fetch() silently ignores method, headers and body."""
+    from js import Object
+    from pyodide.ffi import to_js
+    return to_js(options, dict_converter=Object.fromEntries)
+
+
+def period_end_of(subscription):
+    """Newer Stripe API versions report the period end on each item, not the subscription."""
+    ends = [item.get("current_period_end") for item in ((subscription.get("items") or {}).get("data") or [])]
+    ends = [end for end in ends if end] or [subscription.get("current_period_end")]
+    return int(ends[0] or 0)
+
+
 def row_to_dict(row):
     if row is None:
         return None
@@ -250,7 +265,6 @@ class Default(WorkerEntrypoint):
         if not settings["enabled"]:
             raise RuntimeError("billing_not_configured")
         from js import fetch
-        from pyodide.ffi import to_js
         headers = {"Authorization": "Bearer " + settings["secret"], "Accept": "application/json"}
         options = {"method": method, "headers": headers}
         if params:
@@ -259,7 +273,7 @@ class Default(WorkerEntrypoint):
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
         url = "https://api.stripe.com/v1" + path
-        response = await fetch(url, to_js(options))
+        response = await fetch(url, js_options(options))
         payload = await response.json()
         if hasattr(payload, "to_py"):
             payload = payload.to_py()
@@ -303,6 +317,9 @@ class Default(WorkerEntrypoint):
         plan = str(data.get("plan", ""))
         if plan not in {"basic", "pro"}:
             return json_response({"error": "billing_plan_invalid"}, 400)
+        existing = await self.db_first("SELECT plan,status FROM billing_subscriptions WHERE user_id=? AND product_id='nova-suite' AND status IN ('active','trialing','past_due','unpaid') AND (status IN ('past_due','unpaid') OR current_period_end IS NULL OR current_period_end>?) LIMIT 1", user["user_id"], int(time.time()))
+        if existing:
+            return json_response({"error": "already_subscribed", "plan": existing["plan"], "status": existing["status"]}, 409)
         try:
             customer_id = await self.ensure_stripe_customer(user)
             origin = request.headers.get("origin")
@@ -310,17 +327,14 @@ class Default(WorkerEntrypoint):
             success = urlunparse((parsed.scheme, parsed.netloc, "/dashboard/", "", "billing=success&session_id={CHECKOUT_SESSION_ID}", ""))
             cancel = urlunparse((parsed.scheme, parsed.netloc, "/dashboard/", "", "billing=cancel", ""))
             price = settings["basic_price"] if plan == "basic" else settings["pro_price"]
-            letters = "abcdefghijklmnopqrstuvwxyz"
-            integration_identifier = "nova-suite-" + "".join(secrets.choice(letters) for _ in range(8))
             result = await self.stripe_request("POST", "/checkout/sessions", {
                 "mode": "subscription", "customer": customer_id, "client_reference_id": user["user_id"],
-                "integration_identifier": integration_identifier,
                 "line_items[0][price]": price, "line_items[0][quantity]": "1",
                 "success_url": success, "cancel_url": cancel,
                 "metadata[nova_user_id]": user["user_id"], "metadata[nova_product_id]": "nova-suite", "metadata[nova_plan]": plan,
                 "subscription_data[metadata][nova_user_id]": user["user_id"],
                 "subscription_data[metadata][nova_product_id]": "nova-suite", "subscription_data[metadata][nova_plan]": plan,
-            }, "nova-checkout-" + user["user_id"] + "-" + plan + "-" + str(int(time.time() // 60)))
+            }, "nova-checkout-" + user["user_id"] + "-" + plan + "-" + urlparse(origin).netloc + "-" + str(int(time.time() // 60)))
             if not str(result.get("url", "")).startswith("https://checkout.stripe.com/"):
                 raise RuntimeError("stripe_checkout_response_invalid")
             await self.audit(user["user_id"], "billing.checkout.created", result.get("id", ""), {"plan": plan, "mode": settings["mode"]})
@@ -352,7 +366,9 @@ class Default(WorkerEntrypoint):
     async def entitlements(self, user):
         row = await self.active_subscription(user["user_id"])
         plan = row["plan"] if row else "free"
+        overdue = await self.db_first("SELECT status FROM billing_subscriptions WHERE user_id=? AND product_id='nova-suite' AND status IN ('past_due','unpaid') LIMIT 1", user["user_id"])
         return json_response({"user_id": user["user_id"], "plan": plan,
+            "payment_overdue": bool(overdue), "paid_required": self.paid_dashboard_required(),
             "subscribed": bool(row), "app_ids": sorted(APP_IDS),
             "features": ["all_apps", "workspace_export", "workspace_import", "backups"] + (["bounty_workspace", "nova_command"] if plan == "pro" else []),
             "subscription": ({"status": row["status"], "current_period_end": row["current_period_end"],
@@ -360,6 +376,9 @@ class Default(WorkerEntrypoint):
 
     async def active_subscription(self, user_id):
         return await self.db_first("SELECT stripe_subscription_id,plan,status,current_period_end,cancel_at_period_end,risk_review_required FROM billing_subscriptions WHERE user_id=? AND product_id='nova-suite' AND status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end>?) ORDER BY CASE plan WHEN 'pro' THEN 0 ELSE 1 END LIMIT 1", user_id, int(time.time()))
+
+    def paid_dashboard_required(self):
+        return str(getattr(self.env, "NOVA_REQUIRE_PAID_DASHBOARD", "false")).lower() == "true"
 
     async def require_plan(self, user_id, minimum):
         row = await self.active_subscription(user_id)
@@ -407,8 +426,8 @@ class Default(WorkerEntrypoint):
                 price = ((items[0].get("price") or {}).get("id", "") if items else "")
                 plan = "basic" if price == settings["basic_price"] else "pro" if price == settings["pro_price"] else ""
                 if customer and plan:
-                    period_end = subscription.get("current_period_end")
-                    await self.db_run("INSERT INTO billing_subscriptions(stripe_subscription_id,user_id,stripe_customer_id,product_id,plan,status,current_period_end,cancel_at_period_end,last_event_created,updated_at) VALUES(?,?,?,'nova-suite',?,?,?,?,?,?) ON CONFLICT(stripe_subscription_id) DO UPDATE SET user_id=excluded.user_id,stripe_customer_id=excluded.stripe_customer_id,product_id=excluded.product_id,plan=excluded.plan,status=excluded.status,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,last_event_created=excluded.last_event_created,updated_at=excluded.updated_at WHERE excluded.last_event_created>billing_subscriptions.last_event_created",
+                    period_end = period_end_of(subscription)
+                    await self.db_run("INSERT INTO billing_subscriptions(stripe_subscription_id,user_id,stripe_customer_id,product_id,plan,status,current_period_end,cancel_at_period_end,last_event_created,updated_at) VALUES(?,?,?,'nova-suite',?,?,NULLIF(?,0),?,?,?) ON CONFLICT(stripe_subscription_id) DO UPDATE SET user_id=excluded.user_id,stripe_customer_id=excluded.stripe_customer_id,product_id=excluded.product_id,plan=excluded.plan,status=excluded.status,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,last_event_created=excluded.last_event_created,updated_at=excluded.updated_at WHERE excluded.last_event_created>=billing_subscriptions.last_event_created",
                         sub_id,customer["user_id"],customer_id,plan,subscription.get("status","incomplete"),period_end,int(bool(subscription.get("cancel_at_period_end"))),created,now)
             elif event_type in {"charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}:
                 customer_id = obj.get("customer", "")
@@ -519,6 +538,9 @@ class Default(WorkerEntrypoint):
         if denied:
             return denied
         uid = user["user_id"]
+        if self.paid_dashboard_required() and (path.startswith("/api/v1/workspaces") or path == "/api/v1/apps"):
+            denied = await self.require_plan(uid, "basic")
+            if denied: return denied
         if path.startswith("/api/v1/backups"):
             denied = await self.require_plan(uid, "basic")
             if denied: return denied
@@ -802,12 +824,12 @@ class Default(WorkerEntrypoint):
             if not self.canonical_host(value.lstrip("*.")):
                 return json_response({"error":"invalid_excluded_asset"},400)
             if value not in clean_excluded: clean_excluded.append(value)
-        snapshot_id = str(data.get("policy_snapshot_id", "")).strip() or None
+        snapshot_id = str(data.get("policy_snapshot_id", "")).strip()
         if snapshot_id:
             snapshot = await self.db_first("SELECT snapshot_id FROM policy_snapshots WHERE snapshot_id=? AND user_id=?",snapshot_id,user["user_id"])
             if not snapshot: return json_response({"error":"policy_snapshot_not_found"},404)
         program_id = str(uuid.uuid4()); now=now_text()
-        await self.db_run("INSERT INTO bounty_programs(program_id,user_id,name,program_url,policy_url,policy_snapshot_id,scope_version,assets_json,excluded_assets_json,expires_at,authorization_confirmed_at,scope_review_status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        await self.db_run("INSERT INTO bounty_programs(program_id,user_id,name,program_url,policy_url,policy_snapshot_id,scope_version,assets_json,excluded_assets_json,expires_at,authorization_confirmed_at,scope_review_status,created_at,updated_at) VALUES(?,?,?,?,?,NULLIF(?,''),?,?,?,?,?,?,?,?)",
                           program_id,user["user_id"],name,program_url,policy_url,snapshot_id,scope_version,
                           json.dumps(clean_assets,separators=(",",":")),json.dumps(clean_excluded,separators=(",",":")),expires_at,now,"needs_review",now,now)
         await self.audit(user["user_id"],"bounty.program.created",program_id,{"assets":len(clean_assets),"scope_version":scope_version,"review_status":"needs_review"})
@@ -898,8 +920,7 @@ class Default(WorkerEntrypoint):
             return json_response({"error":"policy_source_must_be_a_supported_bounty_platform_url"},400)
         try:
             from js import fetch
-            from pyodide.ffi import to_js
-            response=await fetch(source_url,to_js({"redirect":"manual","headers":{"Accept":"text/html,text/plain"}}))
+            response=await fetch(source_url,js_options({"redirect":"manual","headers":{"Accept":"text/html,text/plain"}}))
             if int(response.status)!=200:
                 return json_response({"error":"policy_source_not_public_or_redirected","status":int(response.status)},422)
             length=response.headers.get("content-length") or "0"

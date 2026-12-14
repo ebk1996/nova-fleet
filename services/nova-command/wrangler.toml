@@ -8,6 +8,8 @@ workers_dev = true
 COOKIE_DOMAIN = ".novacode.win"
 NOVA_BILLING_ENABLED = "false"
 NOVA_BILLING_MODE = "test"
+# "true" locks every dashboard until the user has a paid plan. "false" keeps the free tier.
+NOVA_REQUIRE_PAID_DASHBOARD = "false"
 NOVA_BASIC_MONTHLY_PRICE_USD = "10"
 NOVA_PRO_MONTHLY_PRICE_USD = "30"
 STRIPE_NOVA_BASIC_PRICE_ID = "price_1UmOpkHxDbX5sO6SNl51ADBm"

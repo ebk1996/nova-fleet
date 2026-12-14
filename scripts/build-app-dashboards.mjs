@@ -16,6 +16,7 @@ const contactHtml = await readFile(path.join(sourceDir, "contact.html"), "utf8")
 const contactCss = await readFile(path.join(sourceDir, "contact.css"), "utf8");
 const contactJs = await readFile(path.join(sourceDir, "contact.js"), "utf8");
 const contentCss = await readFile(path.join(sourceDir, "product-content.css"), "utf8");
+const docsHtml = await readFile(path.join(sourceDir, "docs.html"), "utf8");
 const workflowMap = JSON.parse(await readFile(path.join(sourceDir, "product-workflows.json"), "utf8"));
 const entries = (await import("node:fs/promises")).readdir;
 let built = 0;
@@ -36,6 +37,8 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
   const landingPath = path.join(base, "public", "index.html");
   const landing = await readFile(landingPath, "utf8");
   const cleanLanding = landing
+    .replace(/(<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg">)+/g, "")
+    .replaceAll('<div class="module-foot">EXPLORE WORKSPACE ↗</div>', '<a class="module-foot" href="/dashboard/">OPEN IN DASHBOARD ↗</a>')
     .replace(/<section class="site-workflow" id="product-workflow">[\s\S]*?<\/section>/g, "")
     .replace(contactHtml, "")
     .replace(/<link rel="stylesheet" href="\/assets\/nova-product-content\.css">/g, "")
@@ -44,7 +47,7 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     .replace('<button class="nova-contact-open" type="button" data-contact-open>Contact</button>', "");
   const linkedLanding = cleanLanding.replace(
     /<div class="hero-actions">[\s\S]*?<\/div>/,
-    '<div class="hero-actions"><a class="btn primary" href="/dashboard/">Open your dashboard <span>↗</span></a><a class="btn" href="/login/">Sign in</a><a class="btn" href="/dashboard/#pricing-panel">View plans <span>↗</span></a></div>'
+    '<div class="hero-actions"><a class="btn primary" href="/dashboard/">Open your dashboard <span>↗</span></a><a class="btn" href="/login/">Sign in</a><a class="btn" href="/dashboard/#pricing-panel">View plans <span>↗</span></a><a class="btn" href="/docs/">API docs</a></div>'
   );
   const brandedLanding = linkedLanding
     .replace('<span class="brand-mark">N</span>', '<span class="brand-mark"><svg class="nova-brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V8l16 16V8"/><path class="orbit" d="M5.5 17.5c2.8-2.2 5.6-3.1 8.3-2.6"/><circle cx="24" cy="8" r="2.2"/></svg></span>')
@@ -72,9 +75,13 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     `<body data-layout="${layoutNames[layoutIndex]}">`
   ).replace('<meta name="theme-color" content="#0a1020">', '<meta name="theme-color" content="#0a1020"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script>')
    .replace('<nav><a href="/">Product home</a>', '<nav><button class="nova-contact-open" type="button" data-contact-open>Contact</button><a href="/">Product home</a>')
-   .replace('<section class="intro">', `${dashboardSection}<section class="intro">`)
+   .replace('<!--workflow-->', dashboardSection)
    .replace("</body>", `${contactHtml}</body>`);
   await writeFile(path.join(out, "index.html"), appHtml);
+  const docValues = { NAME: config.name, SLUG: config.slug, CATEGORY: config.category, DESCRIPTION: config.description, ORIGIN: canonical.replace(/\/$/, ""),
+    HEADLINE: workflow[0], STEP1: workflow[1], STEP2: workflow[2], STEP3: workflow[3], AREA: config.modules[0][0], ACCENT: accent, ACCENT2: accent2 };
+  await mkdir(path.join(base, "public", "docs"), { recursive: true });
+  await writeFile(path.join(base, "public", "docs", "index.html"), docsHtml.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, key) => escapeHtml(docValues[key])));
   const loginDir = path.join(base, "public", "login");
   await mkdir(loginDir, { recursive: true });
   await writeFile(path.join(loginDir, "index.html"), `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=/dashboard/?login=1#auth-panel"><title>Sign in | NOVA</title></head><body><p>Opening sign in… <a href="/dashboard/?login=1#auth-panel">Continue</a></p><script>location.replace("/dashboard/?login=1#auth-panel");</script></body></html>\n`);
