@@ -6,6 +6,12 @@ workers_dev = true
 
 [vars]
 COOKIE_DOMAIN = ".novacode.win"
+NOVA_BILLING_ENABLED = "false"
+NOVA_BILLING_MODE = "test"
+NOVA_BASIC_MONTHLY_PRICE_USD = "10"
+NOVA_PRO_MONTHLY_PRICE_USD = "30"
+STRIPE_NOVA_BASIC_PRICE_ID = "price_1UmOpkHxDbX5sO6SNl51ADBm"
+STRIPE_NOVA_PRO_PRICE_ID = "price_1UmOptHxDbX5sO6SKXlQlQvl"
 
 [[d1_databases]]
 binding = "DB"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import html
 import json
 import re
@@ -9,10 +10,11 @@ import time
 import uuid
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse, urlunparse
 
 from workers import Response, WorkerEntrypoint
 from nova_command.agents import AGENTS, run_agent
+from nova_command.billing import verify_stripe_signature
 from nova_command.learning import evaluate_observations
 from nova_command.policy import evaluate
 
@@ -230,6 +232,197 @@ class Default(WorkerEntrypoint):
                           token_hash, user_id, int(time.time()) + SESSION_SECONDS, now_text())
         return token
 
+    def billing_settings(self):
+        mode = str(getattr(self.env, "NOVA_BILLING_MODE", "test") or "test").strip().lower()
+        secret = str(getattr(self.env, "STRIPE_SECRET_KEY", "") or "").strip()
+        basic = str(getattr(self.env, "STRIPE_NOVA_BASIC_PRICE_ID", "") or "").strip()
+        pro = str(getattr(self.env, "STRIPE_NOVA_PRO_PRICE_ID", "") or "").strip()
+        secret_ok = secret.startswith("rk_test_") or secret.startswith("sk_test_") if mode == "test" else secret.startswith("rk_live_") or secret.startswith("sk_live_")
+        enabled = str(getattr(self.env, "NOVA_BILLING_ENABLED", "false")).lower() == "true"
+        webhook_ok = str(getattr(self.env, "STRIPE_WEBHOOK_SECRET", "") or "").startswith("whsec_")
+        ready = enabled and mode in {"test", "live"} and secret_ok and webhook_ok and basic.startswith("price_") and pro.startswith("price_")
+        return {"enabled": ready, "mode": mode, "secret": secret,
+                "webhook_secret": str(getattr(self.env, "STRIPE_WEBHOOK_SECRET", "") or ""),
+                "basic_price": basic, "pro_price": pro}
+
+    async def stripe_request(self, method, path, params=None, idempotency_key=None):
+        settings = self.billing_settings()
+        if not settings["enabled"]:
+            raise RuntimeError("billing_not_configured")
+        from js import fetch
+        from pyodide.ffi import to_js
+        headers = {"Authorization": "Bearer " + settings["secret"], "Accept": "application/json"}
+        options = {"method": method, "headers": headers}
+        if params:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            options["body"] = urlencode(params)
+        if idempotency_key:
+            headers["Idempotency-Key"] = idempotency_key
+        url = "https://api.stripe.com/v1" + path
+        response = await fetch(url, to_js(options))
+        payload = await response.json()
+        if hasattr(payload, "to_py"):
+            payload = payload.to_py()
+        if int(response.status) < 200 or int(response.status) >= 300:
+            error = payload.get("error", {}) if isinstance(payload, dict) else {}
+            raise RuntimeError("stripe_request_failed:" + str(error.get("type", "api_error"))[:80])
+        return payload
+
+    async def billing_plans(self):
+        settings = self.billing_settings()
+        return json_response({"currency": "USD", "interval": "month", "billingEnabled": settings["enabled"],
+            "billingMode": settings["mode"], "plans": [
+                {"id": "default", "name": "Free", "monthlyPrice": 0, "available": True},
+                {"id": "basic", "name": "Basic", "monthlyPrice": int(getattr(self.env,"NOVA_BASIC_MONTHLY_PRICE_USD",10)), "available": settings["enabled"]},
+                {"id": "pro", "name": "Pro", "monthlyPrice": int(getattr(self.env,"NOVA_PRO_MONTHLY_PRICE_USD",30)), "available": settings["enabled"]},
+            ]})
+
+    async def ensure_stripe_customer(self, user):
+        row = await self.db_first("SELECT stripe_customer_id FROM billing_customers WHERE user_id=?", user["user_id"])
+        if row:
+            return row["stripe_customer_id"]
+        result = await self.stripe_request("POST", "/customers", {
+            "email": user["email"], "name": user.get("display_name", ""),
+            "metadata[nova_user_id]": user["user_id"],
+        }, "nova-customer-" + user["user_id"])
+        customer_id = result.get("id", "")
+        if not customer_id.startswith("cus_"):
+            raise RuntimeError("stripe_customer_response_invalid")
+        await self.db_run("INSERT OR IGNORE INTO billing_customers(user_id,stripe_customer_id,created_at) VALUES(?,?,?)",
+                          user["user_id"], customer_id, now_text())
+        winner = await self.db_first("SELECT stripe_customer_id FROM billing_customers WHERE user_id=?", user["user_id"])
+        return winner["stripe_customer_id"]
+
+    async def create_checkout(self, request, user):
+        if not self.origin_allowed(request):
+            return json_response({"error": "trusted_origin_required"}, 403)
+        settings = self.billing_settings()
+        if not settings["enabled"]:
+            return json_response({"error": "billing_not_configured"}, 503)
+        data = await self.read_body(request)
+        plan = str(data.get("plan", ""))
+        if plan not in {"basic", "pro"}:
+            return json_response({"error": "billing_plan_invalid"}, 400)
+        try:
+            customer_id = await self.ensure_stripe_customer(user)
+            origin = request.headers.get("origin")
+            parsed = urlparse(origin)
+            success = urlunparse((parsed.scheme, parsed.netloc, "/dashboard/", "", "billing=success&session_id={CHECKOUT_SESSION_ID}", ""))
+            cancel = urlunparse((parsed.scheme, parsed.netloc, "/dashboard/", "", "billing=cancel", ""))
+            price = settings["basic_price"] if plan == "basic" else settings["pro_price"]
+            letters = "abcdefghijklmnopqrstuvwxyz"
+            integration_identifier = "nova-suite-" + "".join(secrets.choice(letters) for _ in range(8))
+            result = await self.stripe_request("POST", "/checkout/sessions", {
+                "mode": "subscription", "customer": customer_id, "client_reference_id": user["user_id"],
+                "integration_identifier": integration_identifier,
+                "line_items[0][price]": price, "line_items[0][quantity]": "1",
+                "success_url": success, "cancel_url": cancel,
+                "metadata[nova_user_id]": user["user_id"], "metadata[nova_product_id]": "nova-suite", "metadata[nova_plan]": plan,
+                "subscription_data[metadata][nova_user_id]": user["user_id"],
+                "subscription_data[metadata][nova_product_id]": "nova-suite", "subscription_data[metadata][nova_plan]": plan,
+            }, "nova-checkout-" + user["user_id"] + "-" + plan + "-" + str(int(time.time() // 60)))
+            if not str(result.get("url", "")).startswith("https://checkout.stripe.com/"):
+                raise RuntimeError("stripe_checkout_response_invalid")
+            await self.audit(user["user_id"], "billing.checkout.created", result.get("id", ""), {"plan": plan, "mode": settings["mode"]})
+            return json_response({"checkout_url": result["url"], "session_id": result.get("id"), "plan": plan}, 201)
+        except Exception as exc:
+            print(json.dumps({"event": "billing_checkout_failed", "error": type(exc).__name__}))
+            return json_response({"error": "checkout_unavailable"}, 503)
+
+    async def create_billing_portal(self, request, user):
+        if not self.origin_allowed(request):
+            return json_response({"error": "trusted_origin_required"}, 403)
+        settings = self.billing_settings()
+        if not settings["enabled"]:
+            return json_response({"error": "billing_not_configured"}, 503)
+        customer = await self.db_first("SELECT stripe_customer_id FROM billing_customers WHERE user_id=?", user["user_id"])
+        if not customer:
+            return json_response({"error": "billing_customer_not_found"}, 404)
+        origin = urlparse(request.headers.get("origin"))
+        return_url = urlunparse((origin.scheme, origin.netloc, "/dashboard/", "", "billing=portal", ""))
+        try:
+            result = await self.stripe_request("POST", "/billing_portal/sessions", {
+                "customer": customer["stripe_customer_id"], "return_url": return_url,
+            })
+            return json_response({"portal_url": result.get("url", "")})
+        except Exception as exc:
+            print(json.dumps({"event": "billing_portal_failed", "error": type(exc).__name__}))
+            return json_response({"error": "billing_portal_unavailable"}, 503)
+
+    async def entitlements(self, user):
+        row = await self.active_subscription(user["user_id"])
+        plan = row["plan"] if row else "free"
+        return json_response({"user_id": user["user_id"], "plan": plan,
+            "subscribed": bool(row), "app_ids": sorted(APP_IDS),
+            "features": ["all_apps", "workspace_export", "workspace_import", "backups"] + (["bounty_workspace", "nova_command"] if plan == "pro" else []),
+            "subscription": ({"status": row["status"], "current_period_end": row["current_period_end"],
+                "cancel_at_period_end": bool(row["cancel_at_period_end"]), "risk_review_required": bool(row["risk_review_required"])} if row else None)})
+
+    async def active_subscription(self, user_id):
+        return await self.db_first("SELECT stripe_subscription_id,plan,status,current_period_end,cancel_at_period_end,risk_review_required FROM billing_subscriptions WHERE user_id=? AND product_id='nova-suite' AND status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end>?) ORDER BY CASE plan WHEN 'pro' THEN 0 ELSE 1 END LIMIT 1", user_id, int(time.time()))
+
+    async def require_plan(self, user_id, minimum):
+        row = await self.active_subscription(user_id)
+        rank = {"free": 0, "basic": 1, "pro": 2}
+        current = row["plan"] if row else "free"
+        if rank.get(current, 0) >= rank[minimum]:
+            return None
+        return json_response({"error":"subscription_required","minimum_plan":minimum,"current_plan":current},403)
+
+    async def stripe_webhook(self, request):
+        settings = self.billing_settings()
+        if not settings["enabled"]:
+            return json_response({"error": "billing_webhook_not_configured"}, 503)
+        signature = request.headers.get("stripe-signature") or ""
+        raw = await request.text()
+        if len(raw) > 1_000_000 or not verify_stripe_signature(raw, signature, settings["webhook_secret"]):
+            return json_response({"error": "invalid_webhook_signature"}, 400)
+        try:
+            event = json.loads(raw)
+            event_id = str(event.get("id", "")); event_type = str(event.get("type", "")); created = int(event.get("created", 0))
+            if not event_id.startswith("evt_") or not event_type or created <= 0:
+                return json_response({"error": "invalid_webhook_event"}, 400)
+            now = now_text()
+            await self.db_run("INSERT OR IGNORE INTO billing_webhook_events(event_id,event_type,event_created,status,received_at,updated_at) VALUES(?,?,?,?,?,?)", event_id,event_type,created,"processing",now,now)
+            previous = await self.db_first("SELECT status FROM billing_webhook_events WHERE event_id=?",event_id)
+            if previous and previous["status"] == "processed":
+                return json_response({"received": True, "duplicate": True})
+            obj = (event.get("data") or {}).get("object") or {}
+            sub_id = ""
+            if event_type.startswith("customer.subscription."):
+                sub_id = str(obj.get("id", ""))
+            elif event_type in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
+                payment_status = obj.get("payment_status")
+                if payment_status == "paid" or obj.get("status") == "complete":
+                    sub_id = str(obj.get("subscription", ""))
+            elif event_type in {"invoice.paid", "invoice.payment_failed"}:
+                parent = (obj.get("parent") or {}).get("subscription_details") or {}
+                sub_id = str(parent.get("subscription") or obj.get("subscription") or "")
+            if sub_id.startswith("sub_"):
+                subscription = await self.stripe_request("GET", "/subscriptions/" + sub_id)
+                customer_id = subscription.get("customer", "")
+                if isinstance(customer_id, dict): customer_id = customer_id.get("id", "")
+                customer = await self.db_first("SELECT user_id FROM billing_customers WHERE stripe_customer_id=?", customer_id)
+                items = ((subscription.get("items") or {}).get("data") or [])
+                price = ((items[0].get("price") or {}).get("id", "") if items else "")
+                plan = "basic" if price == settings["basic_price"] else "pro" if price == settings["pro_price"] else ""
+                if customer and plan:
+                    period_end = subscription.get("current_period_end")
+                    await self.db_run("INSERT INTO billing_subscriptions(stripe_subscription_id,user_id,stripe_customer_id,product_id,plan,status,current_period_end,cancel_at_period_end,last_event_created,updated_at) VALUES(?,?,?,'nova-suite',?,?,?,?,?,?) ON CONFLICT(stripe_subscription_id) DO UPDATE SET user_id=excluded.user_id,stripe_customer_id=excluded.stripe_customer_id,product_id=excluded.product_id,plan=excluded.plan,status=excluded.status,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,last_event_created=excluded.last_event_created,updated_at=excluded.updated_at WHERE excluded.last_event_created>billing_subscriptions.last_event_created",
+                        sub_id,customer["user_id"],customer_id,plan,subscription.get("status","incomplete"),period_end,int(bool(subscription.get("cancel_at_period_end"))),created,now)
+            elif event_type in {"charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}:
+                customer_id = obj.get("customer", "")
+                if isinstance(customer_id, dict): customer_id = customer_id.get("id", "")
+                if customer_id:
+                    await self.db_run("UPDATE billing_subscriptions SET risk_review_required=1,updated_at=? WHERE stripe_customer_id=?",now,customer_id)
+            await self.db_run("UPDATE billing_webhook_events SET status='processed',updated_at=? WHERE event_id=?",now,event_id)
+            return json_response({"received": True, "duplicate": False})
+        except Exception as exc:
+            if "event_id" in locals():
+                await self.db_run("UPDATE billing_webhook_events SET status='failed',updated_at=? WHERE event_id=?",now_text(),event_id)
+            print(json.dumps({"event":"billing_webhook_failed","error":type(exc).__name__}))
+            return json_response({"error":"webhook_processing_failed"},500)
+
     async def auth_register(self, request):
         if not self.origin_allowed(request):
             return json_response({"error": "trusted_origin_required"}, 403)
@@ -318,12 +511,24 @@ class Default(WorkerEntrypoint):
         if path == "/api/v1/auth/me" and method == "GET":
             user = await self.current_user(request)
             return json_response({"user": safe_user(user)}) if user else json_response({"error":"authentication_required"},401)
+        if path == "/api/v1/billing/plans" and method == "GET":
+            return await self.billing_plans()
+        if path == "/api/v1/billing/webhook" and method == "POST":
+            return await self.stripe_webhook(request)
         user, denied = await self.require_user(request)
         if denied:
             return denied
         uid = user["user_id"]
-        if path == "/api/v1/billing/plans" and method == "GET":
-            return json_response({"plans":[{"id":"default","monthlyPrice":0,"available":True},{"id":"basic","monthlyPrice":10,"available":False},{"id":"pro","monthlyPrice":30,"available":False}],"billingEnabled":False})
+        if path.startswith("/api/v1/backups"):
+            denied = await self.require_plan(uid, "basic")
+            if denied: return denied
+        if path.startswith("/api/v1/bounty/") or path in {"/api/v1/command/tasks", "/api/v1/command/overview", "/api/v1/command/policy/check", "/api/v1/command/learning/run"}:
+            denied = await self.require_plan(uid, "pro")
+            if denied: return denied
+        if path == "/api/v1/billing/checkout" and method == "POST":
+            return await self.create_checkout(request, user)
+        if path == "/api/v1/billing/portal" and method == "POST":
+            return await self.create_billing_portal(request, user)
         if path == "/api/v1/workspaces" and method == "GET":
             return await self.list_workspaces(uid, parsed.query)
         if path == "/api/v1/workspaces" and method == "POST":
@@ -357,7 +562,7 @@ class Default(WorkerEntrypoint):
         if path == "/api/v1/bounty/targets" and method == "GET":
             return await self.bounty_targets(uid)
         if path == "/api/v1/entitlements/me" and method == "GET":
-            return json_response({"entitlements":[]})
+            return await self.entitlements(user)
         if path == "/api/v1/command/agents" and method == "GET":
             return json_response({"agents":[{"name":a,"domain":v.domain} for a,v in AGENTS.items()]})
         if path == "/api/v1/command/tasks" and method == "GET":
@@ -802,7 +1007,9 @@ class Default(WorkerEntrypoint):
         workspaces=await self.db_first("SELECT COUNT(*) AS count FROM workspaces")
         programs=await self.db_first("SELECT COUNT(*) AS count FROM bounty_programs")
         findings=await self.db_first("SELECT COUNT(*) AS count FROM bounty_findings WHERE status='draft'")
+        subscriptions=await self.db_first("SELECT COUNT(*) AS count FROM billing_subscriptions WHERE status IN ('active','trialing') AND (current_period_end IS NULL OR current_period_end>?)",int(time.time()))
+        billing=self.billing_settings()
         return json_response({"identity":{"users":int(users["count"]),"workspaces":int(workspaces["count"])},
-                              "billing":{"activeSubscriptions":0,"billingEnabled":False,"billingMode":"disabled"},
+                              "billing":{"activeSubscriptions":int(subscriptions["count"] if subscriptions else 0),"billingEnabled":billing["enabled"],"billingMode":billing["mode"]},
                               "bounty":{"programs":int(programs["count"]),"draftFindings":int(findings["count"])},
                               "apps":APP_CATALOG})

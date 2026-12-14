@@ -23,14 +23,28 @@
       <h1 id="product-title">Workspace</h1>
       <p id="product-description">A private workspace for your team.</p>
     </section>
+    <section id="nova-cycle-panel" class="panel nova-cycle-panel" hidden aria-labelledby="nova-cycle-title">
+      <div class="cycle-heading"><div><p class="eyebrow">NOVA DEVELOPMENT LIFECYCLE</p><h2 id="nova-cycle-title">Navigate → Orchestrate → Validate → Advance</h2><p>One shared cycle for project context, coordinated work, evidence, and continuous improvement.</p></div></div>
+      <div class="cycle-grid">
+        <article class="cycle-card"><span>01 / NAVIGATE</span><h3>Understand</h3><p>Capture the goal, codebase, architecture, dependencies, and constraints.</p></article>
+        <article class="cycle-card"><span>02 / ORCHESTRATE</span><h3>Coordinate</h3><p>Turn the goal into owned tasks for developers, agents, and tools.</p></article>
+        <article class="cycle-card"><span>03 / VALIDATE</span><h3>Prove</h3><p>Check requirements, tests, code review, and security impact with evidence.</p></article>
+        <article class="cycle-card"><span>04 / ADVANCE</span><h3>Improve</h3><p>Ship approved work, observe results, and carry useful lessons forward.</p></article>
+      </div>
+    </section>
     <section id="pricing-panel" class="panel pricing">
       <div class="pricing-heading"><div><p class="eyebrow">NOVA PLANS</p><h2>Choose your plan</h2><p>One account across the NOVA product sites.</p></div><span id="pricing-status" class="badge">Loading prices</span></div>
       <div id="pricing-plans" class="pricing-plans" aria-live="polite">
         <article class="plan-card"><p class="eyebrow">DEFAULT</p><h3 data-default-plan-price>Free</h3><p>Core workspace access.</p><button class="quiet" type="button" disabled>Included</button></article>
-        <article class="plan-card"><p class="eyebrow">BASIC</p><h3>$10 <span>/ month</span></h3><p>Basic membership.</p><button class="primary" data-checkout-plan="basic" disabled>Choose Basic</button></article>
-        <article class="plan-card featured"><p class="eyebrow">PRO</p><h3>$30 <span>/ month</span></h3><p>Pro membership, including the authorized bounty workspace.</p><button class="primary" data-checkout-plan="pro" disabled>Choose Pro</button></article>
+        <article class="plan-card"><p class="eyebrow">BASIC</p><h3>$10 <span>/ month</span></h3><p>Ten-version backups and one-click restore across your NOVA workspaces. Download and import stay free.</p><button class="primary" data-checkout-plan="basic" disabled>Choose Basic</button></article>
+        <article class="plan-card featured"><p class="eyebrow">PRO</p><h3>$30 <span>/ month</span></h3><p>Everything in Basic, plus NOVA Command planning and the Sentinel bounty workspace.</p><button class="primary" data-checkout-plan="pro" disabled>Choose Pro</button></article>
       </div>
-      <p class="fine">Secure recurring checkout is provided by Stripe. Paid access follows verified subscription events.</p>
+      <p class="fine">Secure recurring checkout is provided by Stripe. Paid features unlock only after the signed subscription webhook confirms payment.</p>
+    </section>
+    <section id="membership-panel" class="panel membership-panel" hidden>
+      <div class="membership-head"><div><p class="eyebrow">YOUR NOVA PLAN</p><h2 id="membership-title">Free workspace</h2><p id="membership-description">One NOVA account works across all 16 dashboards.</p></div><span id="membership-badge" class="badge">FREE</span></div>
+      <div class="membership-actions"><a class="quiet membership-link" href="https://fleet.novacode.win/dashboard/">Open all NOVA apps</a><button id="membership-manage" class="quiet" hidden>Manage subscription</button><a id="membership-upgrade" class="primary membership-link" href="#pricing-panel">Compare plans</a></div>
+      <p id="membership-renewal" class="fine"></p>
     </section>
     <section id="notice" class="notice" role="status" aria-live="polite">Connecting to the NOVA platform…</section>
     <section id="auth-panel" class="panel" hidden>
@@ -47,6 +61,7 @@
       <div class="toolbar panel">
         <label class="workspace-select">Workspace<select id="workspace-select" aria-label="Select workspace"></select></label>
         <div class="new-workspace"><label for="new-workspace-name">New workspace</label><input id="new-workspace-name" maxlength="120" placeholder="Name this workspace"><button id="create-workspace" class="primary">Create</button></div>
+        <div class="workspace-transfer"><button id="download-workspace" class="quiet">Download workspace JSON</button><label class="import-label">Import workspace JSON<input id="import-workspace-file" type="file" accept="application/json,.json" hidden></label></div>
       </div>
       <div id="workspace-empty" class="panel empty" hidden><h2>Start with a workspace</h2><p>Create one above to organize your product work.</p></div>
       <div id="areas" class="areas"></div>
@@ -58,6 +73,7 @@
       <div id="portfolio-apps" class="portfolio-grid"></div>
       <div class="list-head"><h3>Release backup slots</h3><span class="fine">NOVA 1–10</span></div>
       <div id="portfolio-versions" class="version-grid"></div>
+      <div id="command-upgrade" class="plan-upgrade" hidden><p><strong>NOVA Command is a Pro feature.</strong> Upgrade to coordinate agent reviews across the fleet.</p><a class="primary membership-link" href="#pricing-panel">See Pro</a></div>
       <section id="automation-panel" class="panel inset automation">
         <div class="bounty-head"><div><p class="eyebrow">NOVA COMMAND</p><h3>Bounded agent workspace</h3><p>Agents review saved scope and supplied evidence. External tests, submissions, publishing, spending, and deployments require an explicit policy approval.</p></div><button id="refresh-tasks" class="quiet">Refresh tasks</button></div>
         <form id="agent-task-form" class="task-form"><label>Review goal<input name="goal" required maxlength="240" placeholder="Triage supplied evidence or improve an app flow"></label><label>Agent<select name="agent"><option value="product">Product</option><option value="security">Security</option><option value="bounty">Bounty triage</option><option value="swarm">NOVA swarm</option><option value="engineering">Engineering</option><option value="intelligence">Intelligence</option><option value="fleet">Fleet</option></select></label><label>Authorized bounty program<select id="agent-program" name="program_id"><option value="">No target program</option></select></label><button class="primary">Create bounded review</button></form>
@@ -66,12 +82,14 @@
     </section>
     <section id="backup-panel" class="panel bounty" hidden>
       <div class="bounty-head"><div><p class="eyebrow">PRIVATE BACKUP VAULT</p><h2>Workspace snapshots</h2><p>Save and restore this app workspace into one of ten numbered NOVA version slots. Restoring first creates a safety snapshot.</p></div><span class="badge">Private to your account</span></div>
+      <div id="backup-upgrade" class="plan-upgrade" hidden><p><strong>Ten-version backups are a Basic feature.</strong> Your workspaces remain editable and downloadable on Free.</p><a class="primary membership-link" href="#pricing-panel">See Basic</a></div>
       <div id="backup-versions" class="version-grid"></div>
-      <div class="backup-controls"><label>Save to version<select id="backup-version"></select></label><button id="create-backup" class="primary">Create snapshot</button><button id="refresh-backups" class="quiet">Refresh backups</button></div>
+      <div id="backup-controls" class="backup-controls"><label>Save to version<select id="backup-version"></select></label><button id="create-backup" class="primary">Create snapshot</button><button id="refresh-backups" class="quiet">Refresh backups</button></div>
       <div id="backup-list" class="items"></div>
     </section>
     <section id="bounty-panel" class="panel bounty" hidden>
       <div class="bounty-head"><div><p class="eyebrow">NOVA SECURITY OPERATIONS</p><h2>Authorized bounty workspace</h2><p>Store public program policy, reviewed scope, target inventory, and evidence you provide. No tests run from this page.</p></div><span id="bounty-plan-status" class="badge">Private records</span></div>
+      <div id="bounty-locked" class="plan-upgrade" hidden><p><strong>Sentinel bounty management is a Pro feature.</strong> Program scope and private finding records live here.</p><a class="primary membership-link" href="#pricing-panel">See Pro</a></div>
       <div id="bounty-stats" class="stats-grid"></div>
       <div id="bounty-content" hidden>
         <div class="bounty-columns">

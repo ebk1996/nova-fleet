@@ -5,7 +5,7 @@
   const slug = app?.slug;
   const loginRequested = new URLSearchParams(location.search).get("login") === "1";
   if (!app || !slug) return;
-  const state = { user: null, workspaces: [], workspace: null, register: false, programs: [], findings: [], backups: [] };
+  const state = { user: null, workspaces: [], workspace: null, register: false, programs: [], findings: [], backups: [], entitlements: null };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const notice = (message, kind = "") => { const node = byId("notice"); node.textContent = message; node.className = `notice ${kind}`; };
   const api = async (path, options = {}) => {
@@ -20,6 +20,7 @@
   byId("product-title").textContent = `${appName} workspace`;
   byId("product-category").textContent = app.category || "NOVA WORKSPACE";
   byId("product-description").textContent = app.description || app.tagline || "A private workspace for your team.";
+  byId("nova-cycle-panel").hidden = slug !== "nova-fleet" && slug !== "nova-code";
   async function loadPlans() {
     try {
       const result = await api("/billing/plans");
@@ -57,6 +58,71 @@
       buttons.forEach((button) => { button.disabled = false; });
     }
   }
+  async function loadEntitlements() {
+    if (!state.user) return;
+    try {
+      const checkoutSuccess = new URLSearchParams(location.search).get("billing") === "success";
+      for (let attempt = 0; attempt < (checkoutSuccess ? 7 : 1); attempt++) {
+        state.entitlements = await api("/entitlements/me");
+        if (state.entitlements.subscribed || attempt === 6) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      const plan = state.entitlements.plan || "free";
+      const title = plan === "pro" ? "NOVA Pro" : plan === "basic" ? "NOVA Basic" : "Free workspace";
+      byId("membership-title").textContent = title;
+      byId("membership-badge").textContent = plan.toUpperCase();
+      byId("membership-description").textContent = state.entitlements.subscribed
+        ? "Your subscription is active across the NOVA product fleet. Backups, imports, and workspace downloads are available on paid plans."
+        : "Your NOVA account works across all 16 dashboards. Basic adds versioned backups and portable workspace downloads.";
+      const subscription = state.entitlements.subscription;
+      byId("membership-renewal").textContent = subscription?.current_period_end
+        ? `${subscription.cancel_at_period_end ? "Access ends" : "Renews after"} ${new Date(subscription.current_period_end * 1000).toLocaleDateString()}.`
+        : "";
+      byId("membership-panel").hidden = false;
+      byId("membership-manage").hidden = !state.entitlements.subscribed;
+      byId("membership-upgrade").hidden = state.entitlements.subscribed;
+      if (checkoutSuccess) {
+        if (state.entitlements.subscribed) notice(`Payment confirmed. ${title} is active across your NOVA dashboards.`, "success");
+        else notice("Checkout returned. Subscription confirmation is still pending; paid access opens only after Stripe verifies payment.");
+        history.replaceState(null, "", location.pathname);
+      }
+    } catch {
+      state.entitlements = null;
+      byId("membership-panel").hidden = false;
+      byId("membership-title").textContent = "Plan status unavailable";
+      byId("membership-description").textContent = "Your workspaces are still available. Plan details will return when billing is reachable.";
+      byId("membership-badge").textContent = "CHECKING";
+      byId("membership-manage").hidden = true;
+    }
+  }
+  async function downloadWorkspace() {
+    if (!state.workspace) { notice("Choose a workspace before downloading it.", "error"); return; }
+    const bundle = { format: "nova-workspace", schema_version: 1, app_id: slug, app_name: appName,
+      exported_at: new Date().toISOString(), workspace: state.workspace };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
+    anchor.href = url; anchor.download = `${slug}-${state.workspace.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "workspace"}.nova.json`;
+    anchor.click(); URL.revokeObjectURL(url); notice("Workspace JSON downloaded. Import it into another NOVA dashboard when you are ready.", "success");
+  }
+  async function importWorkspace(file) {
+    if (!file) return;
+    if (file.size > 65536) throw new Error("Workspace file must be 64 KB or smaller.");
+    const bundle = JSON.parse(await file.text());
+    if (bundle.format !== "nova-workspace" || bundle.schema_version !== 1 || bundle.app_id !== slug || !bundle.workspace || typeof bundle.workspace.data !== "object")
+      throw new Error("This file is not a compatible workspace export for this NOVA app.");
+    const data = JSON.parse(JSON.stringify(bundle.workspace.data));
+    if (data.entries !== undefined && !Array.isArray(data.entries)) throw new Error("Workspace entries must be a list.");
+    if (Array.isArray(data.entries)) data.entries = data.entries.slice(0,500).map((item) => ({
+      id: crypto.randomUUID(), area: modules.some((area) => area.name === item.area) ? item.area : modules[0]?.name || "Workspace",
+      title: String(item.title || "Imported item").slice(0,160), details: String(item.details || "").slice(0,4000),
+      status: item.status === "done" ? "done" : "open", created_at: new Date().toISOString(),
+    }));
+    const name = String(bundle.workspace.name || "Imported workspace").slice(0,120);
+    const result = await api("/workspaces", { method: "POST", body: JSON.stringify({ app_id: slug, name: `${name} (import)`.slice(0,120), data }) });
+    await loadWorkspaces();
+    state.workspace = state.workspaces.find((item) => item.workspaceId === result.workspace.workspaceId) || state.workspace;
+    renderWorkspaces(); notice("Workspace imported and saved to your NOVA account.", "success");
+  }
   document.querySelectorAll("[data-checkout-plan]").forEach((button) => button.addEventListener("click", () => beginCheckout(button.dataset.checkoutPlan)));
   loadPlans();
   const modules = (app.modules || []).map((m) => ({ name: m[0], description: m[2] || m[1] || "Organize work for this area." }));
@@ -68,6 +134,7 @@
     byId("backup-panel").hidden = true;
     byId("portfolio-panel").hidden = true;
     byId("bounty-panel").hidden = true;
+    byId("membership-panel").hidden = true;
     byId("account-label").textContent = "Not signed in";
     byId("sign-out").hidden = true;
     byId("auth-title").textContent = state.register ? "Create your NOVA account" : "Sign in to continue";
@@ -133,8 +200,14 @@
     byId("sign-out").hidden = false;
     notice(`Signed in as ${state.user?.email || "your NOVA account"}. Work here is private to ${appName}.`, "success");
     renderWorkspaces();
+    await loadEntitlements();
     byId("backup-panel").hidden = false;
-    await loadBackups();
+    const hasBasic = ["basic", "pro"].includes(state.entitlements?.plan);
+    byId("backup-upgrade").hidden = hasBasic;
+    byId("backup-versions").hidden = !hasBasic;
+    byId("backup-controls").hidden = !hasBasic;
+    byId("backup-list").hidden = !hasBasic;
+    if (hasBasic) await loadBackups();
     if (slug === "nova-fleet") { byId("portfolio-panel").hidden = false; await loadPortfolio(); }
     if (slug === "nova-sweep") await renderBounty();
     await renderAdmin();
@@ -179,13 +252,18 @@
     ].map(([label,value])=>`<article class="stat-card"><span>${esc(label)}</span><strong>${esc(value)}</strong></article>`).join("");
     byId("portfolio-apps").innerHTML = apps.map((item)=>`<a class="portfolio-card" href="${esc(item.url)}/dashboard/"><span class="eyebrow">${esc(item.category)}</span><strong>${esc(item.name)}</strong><span>${esc(item.workspaceCount)} workspaces · ${esc(item.backupCount)} backups</span><span class="fine">${item.latestBackup ? `Latest backup ${esc(new Date(item.latestBackup).toLocaleDateString())}` : "No backup yet"}</span></a>`).join("");
     byId("portfolio-versions").innerHTML = versions.map((item)=>`<article class="version-card"><strong>${esc(item.label)}</strong><span>${esc(item.backupCount)} snapshots across your apps</span><span class="fine">${item.latestBackup ? `Latest ${esc(new Date(item.latestBackup).toLocaleString())}` : "No backup yet"}</span></article>`).join("");
-    const [programPayload,taskPayload] = await Promise.all([api("/bounty/programs"),api("/command/tasks")]);
-    state.programs = programPayload.programs || [];
-    const programSelect = byId("agent-program");
-    programSelect.replaceChildren();
-    const emptyProgram=document.createElement("option"); emptyProgram.value=""; emptyProgram.textContent="No target program"; programSelect.append(emptyProgram);
-    for (const program of state.programs) { const option=document.createElement("option"); option.value=program.programId; option.textContent=`${program.name} · ${program.scopeReviewStatus}`; programSelect.append(option); }
-    renderTasks(taskPayload.tasks || []);
+    const isPro = state.entitlements?.plan === "pro";
+    byId("automation-panel").hidden = !isPro;
+    byId("command-upgrade").hidden = isPro;
+    if (isPro) {
+      const [programPayload,taskPayload] = await Promise.all([api("/bounty/programs"),api("/command/tasks")]);
+      state.programs = programPayload.programs || [];
+      const programSelect = byId("agent-program");
+      programSelect.replaceChildren();
+      const emptyProgram=document.createElement("option"); emptyProgram.value=""; emptyProgram.textContent="No target program"; programSelect.append(emptyProgram);
+      for (const program of state.programs) { const option=document.createElement("option"); option.value=program.programId; option.textContent=`${program.name} · ${program.scopeReviewStatus}`; programSelect.append(option); }
+      renderTasks(taskPayload.tasks || []);
+    }
   }
 
   function renderTasks(tasks) {
@@ -212,7 +290,11 @@
   async function renderBounty() {
     if (slug !== "nova-sweep") return;
     byId("bounty-panel").hidden = false;
-    byId("bounty-locked").hidden = true;
+    const isPro = state.entitlements?.plan === "pro";
+    byId("bounty-locked").hidden = isPro;
+    byId("bounty-stats").hidden = !isPro;
+    byId("bounty-content").hidden = !isPro;
+    if (!isPro) { byId("bounty-plan-status").textContent = "Pro required"; return; }
     byId("bounty-content").hidden = false;
     byId("bounty-plan-status").textContent = "Private records · scope review required";
     try { await loadBounty(); }
@@ -248,6 +330,9 @@
     catch (error) { notice(error.status === 409 ? "An account already exists for this email. Sign in instead." : `Account request failed: ${error.message}`, "error"); }
   });
   byId("sign-out").addEventListener("click", async () => { try { await api("/auth/logout", { method: "POST", body: "{}" }); } catch {} state.user = null; state.workspaces = []; state.workspace = null; showAuth(); byId("bounty-panel").hidden = true; notice("Signed out."); });
+  byId("download-workspace").addEventListener("click", () => downloadWorkspace());
+  byId("import-workspace-file").addEventListener("change", async (event) => { try { await importWorkspace(event.currentTarget.files?.[0]); } catch (error) { notice(`Could not import workspace: ${error.message}`, "error"); } finally { event.currentTarget.value = ""; } });
+  byId("membership-manage").addEventListener("click", async () => { const button=byId("membership-manage");button.disabled=true;try{const result=await api("/billing/portal",{method:"POST",body:"{}"});if(!result.portal_url)throw new Error("Billing portal URL is missing");location.assign(result.portal_url);}catch(error){notice(`Subscription management is unavailable: ${error.message}`,"error");}finally{button.disabled=false;} });
   byId("create-workspace").addEventListener("click", async () => {
     const input = byId("new-workspace-name"); const name = input.value.trim(); if (!name) { input.focus(); return; }
     try { await api("/workspaces", { method: "POST", body: JSON.stringify({ app_id: slug, name, data: { entries: [] } }) }); input.value = ""; await loadWorkspaces(); }

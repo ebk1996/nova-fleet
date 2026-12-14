@@ -15,6 +15,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="/assets/nova-ui.css">
 <style>:root{--app-accent:#60a5fa;--app-accent2:#fbbf24;--app-glow:#3b82f6}</style>
+<style>
+.nova-cycle{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.nova-cycle-card{border:1px solid var(--line);border-radius:var(--radius);padding:20px;background:linear-gradient(145deg,rgba(19,28,43,.88),rgba(12,18,29,.9))}.nova-cycle-card .step{font:10px 'DM Mono';letter-spacing:1px;color:var(--accent)}.nova-cycle-card h3{font:600 16px 'Space Grotesk';margin:13px 0 8px}.nova-cycle-card p{font-size:12px;line-height:1.7;color:var(--muted);margin:0}.cycle-wordmark{font:600 clamp(22px,3vw,32px) 'Space Grotesk';letter-spacing:.02em}.cycle-wordmark span{color:var(--accent)}@media(max-width:900px){.nova-cycle{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.nova-cycle{grid-template-columns:1fr}}
+</style>
 <script src="/assets/nova-ui-config.js"></script>
 <script src="/assets/nova-ui.js" defer></script>
 </head>
@@ -42,6 +45,16 @@
 <p>A central launchpad for NOVA products, deployment visibility and fleet-wide operations.</p>
 <div class="hero-actions"><a class="btn primary" href="/dashboard/">Open your dashboard <span>↗</span></a><a class="btn" href="/login/">Sign in</a><a class="btn" href="/dashboard/#pricing-panel">View plans <span>↗</span></a></div>
 </div>
+</section>
+<section id="nova-cycle">
+<div class="section-head"><div><h2 class="cycle-wordmark">NOVA: <span>Navigate → Orchestrate → Validate → Advance</span></h2><p>A shared development cycle for people, AI agents, and the tools they coordinate.</p></div><span class="micro">THE NOVA CYCLE</span></div>
+<div class="nova-cycle">
+<article class="nova-cycle-card"><div class="step">01 / NAVIGATE</div><h3>Understand the work</h3><p>Map goals, requirements, repository context, architecture, dependencies, and operating constraints before changing code.</p></article>
+<article class="nova-cycle-card"><div class="step">02 / ORCHESTRATE</div><h3>Coordinate the plan</h3><p>Break work into clear tasks and coordinate developers, AI agents, and tools with visible ownership and review points.</p></article>
+<article class="nova-cycle-card"><div class="step">03 / VALIDATE</div><h3>Prove the change</h3><p>Run appropriate checks, review code and security impact, and report evidence against the original requirements.</p></article>
+<article class="nova-cycle-card"><div class="step">04 / ADVANCE</div><h3>Ship and learn</h3><p>Move approved work forward, observe its results, preserve useful lessons, and feed them into the next cycle.</p></article>
+</div>
+<div class="hero-actions" style="margin-top:18px"><a class="btn primary" href="https://code.novacode.win/#nova-cycle">Explore NOVA Code <span>↗</span></a></div>
 </section>
 <section>
 <div class="section-head"><div><h2>Your overview</h2><p>One command center. Every product.</p></div><span class="micro">01 / WORKSPACE</span></div>
