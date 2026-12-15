@@ -598,6 +598,17 @@ class Default(WorkerEntrypoint):
             return await self.policy_check(request,user)
         if path == "/api/v1/command/learning/run" and method == "POST":
             return await self.learning_run(request,user)
+        if path == "/api/v1/fleet/policies" and method == "GET":
+            return await self.fleet_policies(uid)
+        if path == "/api/v1/fleet/retention" and method == "GET":
+            return await self.fleet_retention(uid)
+        if path == "/api/v1/command/health" and method == "GET":
+            return json_response({
+                "ok": True,
+                "service": "nova-command",
+                "sentinelMode": "authorized_scope_and_review_gated_autofix",
+                "referencePlanes": ["github", "google-cloud", "aws", "cloudflare"],
+            })
         if path == "/api/v1/admin/overview" and method == "GET":
             return await self.admin_overview(user)
         return json_response({"error":"not_found"},404)
@@ -1021,6 +1032,26 @@ class Default(WorkerEntrypoint):
         await self.audit(user["user_id"],"learning.run",evaluation["agent"],{"rounds":len(results),"code_modified":False})
         return json_response({"agent":evaluation["agent"],"rounds":len(results),"final_score":evaluation["final_score"],
                               "results":results,"code_modified":False,"source":"caller-measured observations"})
+
+    def fleet_retention_payload(self, uid):
+        return {
+            "userId": uid,
+            "referencePlanes": ["github", "google-cloud", "aws", "cloudflare"],
+            "acquisitionLevers": ["instant_workspace", "starter_templates", "cross_app_handoff"],
+            "retentionLoops": ["day1_activation_check", "error_resolution_alert", "milestone_backup_snapshot"],
+            "sentinelGuardrail": "Authorized targets only; patches require automated tests and human review.",
+        }
+
+    async def fleet_policies(self, uid):
+        return json_response({
+            "userId": uid,
+            "repository": "https://github.com/ebk1996/nova-fleet",
+            "policyGuardrail": "Authorized targets/repos only; patch proposals require test & human review.",
+            "stages": ["ingest_policy", "detect_error", "reproduce_and_patch", "run_tests", "human_approve"],
+        })
+
+    async def fleet_retention(self, uid):
+        return json_response(self.fleet_retention_payload(uid))
 
     async def admin_overview(self, user):
         if user["role"]!="admin": return json_response({"error":"admin_required"},403)

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-15T01:54:41.425268+00:00",
+  "app_id": "bidworld-nexus",
+  "brand": "BidWorld",
+  "role": "Opportunity marketplace",
+  "tagline": "Bring opportunities and decisions together.",
+  "features": [
+    "Opportunity discovery",
+    "Bid organization",
+    "Market visibility"
+  ],
+  "reference_planes": [
+    "github",
+    "google-cloud",
+    "aws",
+    "cloudflare"
+  ],
+  "developer_console": {
+    "worker_health_endpoint": "/health",
+    "command_api_base": "/api/v1",
+    "observability_metrics": [
+      "error_rate",
+      "p95_latency_ms",
+      "d1_read_write_ms",
+      "active_workspaces"
+    ],
+    "cross_app_fleet": [
+      "nova-cloud",
+      "nova-code",
+      "nova-events",
+      "nova-fleet",
+      "nova-flow",
+      "nova-forge",
+      "nova-graph",
+      "nova-hub",
+      "nova-identity",
+      "nova-iq",
+      "nova-one",
+      "nova-sweep",
+      "nova-test"
+    ]
+  },
+  "acquisition_and_retention": {
+    "acquisition_channels": [
+      "instant_workspace",
+      "starter_templates",
+      "cross_app_handoff"
+    ],
+    "retention_loops": [
+      "day1_activation_check",
+      "error_resolution_alert",
+      "milestone_backup_snapshot"
+    ],
+    "north_star_metric": "bidworld-nexus_weekly_active_workspaces"
+  },
+  "sentinel_workflow": {
+    "policy_source": "local_repo_and_nova_fleet",
+    "mode": "authorized_scope_and_review_gated_autofix",
+    "pipeline": [
+      "ingest_policy",
+      "detect_error",
+      "reproduce_and_patch",
+      "run_tests",
+      "human_approve"
+    ]
+  }
+}
