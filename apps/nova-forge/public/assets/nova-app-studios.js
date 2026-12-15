@@ -347,3 +347,311 @@ export function getAppStudioConfig(slug) {
     renderExtra() {}
   };
 }
+
+
+  const FOUNDRY_STORAGE_KEY = "nova_foundry_state_v1";
+  const FOUNDRY_BACKUP_KEY = "nova_foundry_app_backups_v1";
+
+  function loadFoundryState() {
+    try {
+      return JSON.parse(localStorage.getItem(FOUNDRY_STORAGE_KEY) || "null") || {
+        pipelines: [
+          { id: "pipe-build", name: "Fleet Dashboard Build", target: "nova-forge", stage: "Ready", env: "production", updatedAt: new Date().toISOString() },
+          { id: "pipe-worker", name: "Command Worker Sync", target: "nova-command", stage: "Staged", env: "staging", updatedAt: new Date().toISOString() }
+        ],
+        artifacts: [
+          { id: "art-1", name: "nova-dashboard-bundle", version: "v1.4.0", checksum: "sha256:9e483dc", status: "Verified" }
+        ],
+        activeTab: "pipelines"
+      };
+    } catch {
+      return { pipelines: [], artifacts: [], activeTab: "pipelines" };
+    }
+  }
+
+  function saveFoundryState(st) {
+    localStorage.setItem(FOUNDRY_STORAGE_KEY, JSON.stringify(st));
+  }
+
+  function loadAppBackups() {
+    try {
+      return JSON.parse(localStorage.getItem(FOUNDRY_BACKUP_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveAppBackups(list) {
+    localStorage.setItem(FOUNDRY_BACKUP_KEY, JSON.stringify(list.slice(0, 25)));
+  }
+
+  function snapshotAppState(appSlug, label = "") {
+    const keys = [];
+    const payload = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.includes(appSlug) || k.startsWith("nova_") || k === FOUNDRY_STORAGE_KEY) {
+        keys.push(k);
+        payload[k] = localStorage.getItem(k);
+      }
+    }
+    const snap = {
+      id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      app: appSlug,
+      label: label.trim() || `${appSlug} snapshot`,
+      createdAt: new Date().toISOString(),
+      keyCount: keys.length,
+      data: payload
+    };
+    const existing = loadAppBackups();
+    existing.unshift(snap);
+    saveAppBackups(existing);
+    return snap;
+  }
+
+  function restoreAppSnapshot(snapId) {
+    const list = loadAppBackups();
+    const snap = list.find((s) => s.id === snapId);
+    if (!snap || !snap.data) return false;
+    Object.entries(snap.data).forEach(([k, v]) => {
+      if (typeof v === "string") localStorage.setItem(k, v);
+    });
+    return true;
+  }
+
+  function downloadSnapshotJson(snap) {
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${snap.app}-${snap.id}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function mountFoundryAdvancedStudio(root) {
+    if (!root || root.dataset.foundryEnhanced === "1") return;
+    root.dataset.foundryEnhanced = "1";
+
+    let state = loadFoundryState();
+    const appsList = [
+      "nova-forge", "nova-sweep", "nova-book", "nova-vault", "nova-cloud",
+      "nova-code", "nova-events", "nova-fleet", "nova-flow", "nova-graph",
+      "nova-hub", "nova-identity", "nova-iq", "nova-one", "nova-test", "bidworld-nexus"
+    ];
+
+    const mount = document.createElement("section");
+    mount.id = "foundry-advanced-studio";
+    mount.className = "panel foundry-studio";
+
+    function render() {
+      const backups = loadAppBackups();
+      mount.innerHTML = `
+        <div class="foundry-head">
+          <div>
+            <p class="eyebrow">NOVA FOUNDRY · BUILD &amp; SNAPSHOT ENGINE</p>
+            <h2>Foundry Release &amp; App Backup Console</h2>
+            <p class="fine">Manage build pipelines, release artifacts, and in-app state backups/restores for NOVA apps.</p>
+          </div>
+          <div class="foundry-actions">
+            <button type="button" class="primary" id="foundry-quick-backup">Snapshot Current App</button>
+            <button type="button" class="quiet" id="foundry-export-all">Export All Backups</button>
+          </div>
+        </div>
+
+        <div class="foundry-tabs" role="tablist">
+          <button type="button" class="foundry-tab ${state.activeTab === "pipelines" ? "is-active" : ""}" data-ftab="pipelines">Build Pipelines (${state.pipelines.length})</button>
+          <button type="button" class="foundry-tab ${state.activeTab === "artifacts" ? "is-active" : ""}" data-ftab="artifacts">Artifacts (${state.artifacts.length})</button>
+          <button type="button" class="foundry-tab ${state.activeTab === "backups" ? "is-active" : ""}" data-ftab="backups">App Backups (${backups.length})</button>
+        </div>
+
+        <div id="foundry-tab-body" class="foundry-body"></div>
+      `;
+
+      const body = mount.querySelector("#foundry-tab-body");
+
+      if (state.activeTab === "pipelines") {
+        body.innerHTML = `
+          <form id="foundry-pipe-form" class="foundry-grid-form">
+            <input name="name" placeholder="Pipeline name (e.g. Edge Bundle Build)" required>
+            <select name="target">${appsList.map((a) => `<option value="${a}">${a}</option>`).join("")}</select>
+            <select name="env">
+              <option value="staging">staging</option>
+              <option value="production">production</option>
+            </select>
+            <button type="submit" class="primary">Add Pipeline</button>
+          </form>
+          <div class="foundry-list">
+            ${state.pipelines.map((p) => `
+              <article class="foundry-card" data-pid="${p.id}">
+                <div>
+                  <strong>${p.name}</strong>
+                  <p class="fine">Target: <code>${p.target}</code> · Env: <code>${p.env}</code></p>
+                </div>
+                <div class="foundry-card-meta">
+                  <span class="badge">${p.stage}</span>
+                  <button type="button" class="quiet" data-cycle-stage="${p.id}">Advance Stage</button>
+                  <button type="button" class="quiet" data-del-pipe="${p.id}">Remove</button>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        `;
+
+        body.querySelector("#foundry-pipe-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const name = String(fd.get("name") || "").trim();
+          if (!name) return;
+          state.pipelines.unshift({
+            id: `pipe-${Date.now()}`,
+            name,
+            target: String(fd.get("target") || "nova-forge"),
+            env: String(fd.get("env") || "staging"),
+            stage: "Queued",
+            updatedAt: new Date().toISOString()
+          });
+          saveFoundryState(state);
+          render();
+        });
+
+        body.querySelectorAll("[data-cycle-stage]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const stages = ["Queued", "Building", "Verified", "Deployed"];
+            const item = state.pipelines.find((x) => x.id === btn.dataset.cycleStage);
+            if (!item) return;
+            const idx = stages.indexOf(item.stage);
+            item.stage = stages[(idx + 1) % stages.length];
+            item.updatedAt = new Date().toISOString();
+            saveFoundryState(state);
+            render();
+          });
+        });
+
+        body.querySelectorAll("[data-del-pipe]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.pipelines = state.pipelines.filter((x) => x.id !== btn.dataset.delPipe);
+            saveFoundryState(state);
+            render();
+          });
+        });
+      } else if (state.activeTab === "artifacts") {
+        body.innerHTML = `
+          <form id="foundry-art-form" class="foundry-grid-form">
+            <input name="name" placeholder="Artifact name (e.g. nova-sweep-ui)" required>
+            <input name="version" placeholder="Version (e.g. v1.5.0)" required>
+            <input name="checksum" placeholder="Tag / digest (optional)">
+            <button type="submit" class="primary">Register Artifact</button>
+          </form>
+          <div class="foundry-list">
+            ${state.artifacts.map((a) => `
+              <article class="foundry-card">
+                <div>
+                  <strong>${a.name}</strong>
+                  <p class="fine">Version: <code>${a.version}</code> · Ref: <code>${a.checksum || "local"}</code></p>
+                </div>
+                <span class="badge">${a.status}</span>
+              </article>
+            `).join("")}
+          </div>
+        `;
+        body.querySelector("#foundry-art-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          const name = String(fd.get("name") || "").trim();
+          const version = String(fd.get("version") || "").trim();
+          if (!name || !version) return;
+          state.artifacts.unshift({
+            id: `art-${Date.now()}`,
+            name,
+            version,
+            checksum: String(fd.get("checksum") || "local-build").trim(),
+            status: "Ready"
+          });
+          saveFoundryState(state);
+          render();
+        });
+      } else {
+        body.innerHTML = `
+          <form id="foundry-backup-form" class="foundry-grid-form">
+            <select name="app">${appsList.map((a) => `<option value="${a}">${a}</option>`).join("")}</select>
+            <input name="label" placeholder="Snapshot note (e.g. pre-upgrade checkpoint)">
+            <button type="submit" class="primary">Create App Backup</button>
+          </form>
+          <div class="foundry-list">
+            ${backups.length ? backups.map((b) => `
+              <article class="foundry-card">
+                <div>
+                  <strong>${b.app}</strong> — <span>${b.label}</span>
+                  <p class="fine">${new Date(b.createdAt).toLocaleString()} · ${b.keyCount} storage keys</p>
+                </div>
+                <div class="foundry-card-meta">
+                  <button type="button" class="quiet" data-restore-snap="${b.id}">Restore</button>
+                  <button type="button" class="quiet" data-dl-snap="${b.id}">Download JSON</button>
+                </div>
+              </article>
+            `).join("") : `<p class="fine">No in-app snapshots saved yet. Create one above to back up app state.</p>`}
+          </div>
+        `;
+
+        body.querySelector("#foundry-backup-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.currentTarget);
+          snapshotAppState(String(fd.get("app") || "nova-forge"), String(fd.get("label") || ""));
+          render();
+        });
+
+        body.querySelectorAll("[data-restore-snap]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (restoreAppSnapshot(btn.dataset.restoreSnap)) {
+              state = loadFoundryState();
+              state.activeTab = "backups";
+              render();
+            }
+          });
+        });
+
+        body.querySelectorAll("[data-dl-snap]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const snap = loadAppBackups().find((x) => x.id === btn.dataset.dlSnap);
+            if (snap) downloadSnapshotJson(snap);
+          });
+        });
+      }
+
+      mount.querySelectorAll("[data-ftab]").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          state.activeTab = tabBtn.dataset.ftab;
+          saveFoundryState(state);
+          render();
+        });
+      });
+
+      mount.querySelector("#foundry-quick-backup")?.addEventListener("click", () => {
+        snapshotAppState("nova-forge", "Quick checkpoint");
+        state.activeTab = "backups";
+        saveFoundryState(state);
+        render();
+      });
+
+      mount.querySelector("#foundry-export-all")?.addEventListener("click", () => {
+        downloadSnapshotJson({
+          exportedAt: new Date().toISOString(),
+          backups: loadAppBackups()
+        });
+      });
+    }
+
+    render();
+    root.prepend(mount);
+  }
+
+  if (document.body?.dataset?.appSlug === "nova-forge" || window.NOVA_APP?.slug === "nova-forge" || window.location.pathname.includes("nova-forge")) {
+    const targetRoot = document.querySelector("#app") || document.querySelector("main") || document.body;
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => mountFoundryAdvancedStudio(targetRoot));
+    } else {
+      mountFoundryAdvancedStudio(targetRoot);
+    }
+  }

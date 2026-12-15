@@ -13,3 +13,15 @@
 .studio-mini-btn{padding:6px 10px;min-height:32px;font-size:12px;margin-left:8px}
 .item-meta-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .item-meta-tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#152236;border:1px solid #2b3f5c;color:var(--accent)}
+
+
+.foundry-studio { margin-bottom: 1.25rem; }
+.foundry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.foundry-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.foundry-tabs { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+.foundry-tab { padding: 0.45rem 0.85rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04); color: inherit; cursor: pointer; }
+.foundry-tab.is-active { border-color: #60a5fa; background: rgba(96,165,250,0.16); font-weight: 600; }
+.foundry-grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
+.foundry-list { display: grid; gap: 0.6rem; }
+.foundry-card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.02); }
+.foundry-card-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
