@@ -309,12 +309,23 @@
       const areaEntries = entries.filter((entry) => entry.area === area.name && (!studioFilterQuery || `${entry.title} ${entry.details || ""} ${JSON.stringify(entry.meta || {})}`.toLowerCase().includes(studioFilterQuery)));
       section.innerHTML = `<h2>${esc(area.name)}</h2><p>${esc(area.description)}</p>
         <form class="area-form panel" data-area="${esc(area.name)}"><label>New item<input name="title" required maxlength="160" placeholder="Add to ${esc(area.name)}"></label><label>Details<textarea name="details" maxlength="4000" placeholder="Notes, owner, due date, or context"></textarea></label>${renderStudioFieldInputs(area.name)}<button class="primary">${esc(appStudioConfig?.ctaLabel || "Add item")}</button></form>
-        <div class="items">${areaEntries.length ? "" : `<p class="area-empty">Nothing here yet. Add your first item above.</p>`}${areaEntries.map((entry) => `<article class="item ${entry.status === "done" ? "done" : ""}"><div class="item-top"><strong>${esc(entry.title)}</strong><div class="item-actions"><button class="quiet" data-toggle="${esc(entry.id)}">${entry.status === "done" ? "Reopen" : "Complete"}</button><button class="quiet" data-delete="${esc(entry.id)}" aria-label="Delete ${esc(entry.title)}">Delete</button></div></div>${renderMetaPills(entry)}${entry.details ? `<p>${esc(entry.details)}</p>` : ""}<p class="fine">${entry.status === "done" ? "Completed" : "Open"}</p></article>`).join("")}</div>`;
+        <div class="items">${areaEntries.length ? "" : `<p class="area-empty">Nothing here yet. Add your first item above.</p>`}${areaEntries.map((entry) => `<article class="item ${entry.status === "done" ? "done" : ""}"><div class="item-top"><strong>${esc(entry.title)}</strong><div class="item-actions"><button class="quiet" data-toggle="${esc(entry.id)}">${entry.status === "done" ? "Reopen" : "Complete"}</button>${slug === "nova-forge" ? `<button class="quiet" type="button" data-forge-build="${esc(entry.id)}">Queue Build</button>` : ""}<button class="quiet" data-delete="${esc(entry.id)}" aria-label="Delete ${esc(entry.title)}">Delete</button></div></div>${renderMetaPills(entry)}${entry.details ? `<p>${esc(entry.details)}</p>` : ""}<p class="fine">${entry.status === "done" ? "Completed" : "Open"}</p></article>`).join("")}</div>`;
       section.querySelector("form").addEventListener("submit", async (event) => {
         event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);
         const meta = collectStudioMeta(); const next = [...entries, { id: crypto.randomUUID(), area: area.name, title: String(fd.get("title") || "").trim(), details: String(fd.get("details") || "").trim(), status: "open", ...(Object.keys(meta).length ? { meta } : {}), created_at: new Date().toISOString() }];
         await saveWorkspace(next, form.querySelector("button"));
       });
+      section.querySelectorAll("[data-forge-build]").forEach((button) => button.addEventListener("click", () => {
+        const entry = entries.find((item) => item.id === button.dataset.forgeBuild);
+        if (!entry) return;
+        const skey = "nova_foundry_epic_v2";
+        let st = {};
+        try { st = JSON.parse(localStorage.getItem(skey) || "{}"); } catch {}
+        st.builds = [{ id: "b-" + Date.now(), project: entry.title, channel: "canary", status: "Passing", ref: area.name }, ...(st.builds || [])];
+        st.tab = "builds";
+        localStorage.setItem(skey, JSON.stringify(st));
+        notice(`Queued build for "${entry.title}" in Foundry.`, "success");
+      }));
       section.querySelectorAll("[data-toggle]").forEach((button) => button.addEventListener("click", () => {
         const next = entries.map((entry) => entry.id === button.dataset.toggle ? { ...entry, status: entry.status === "done" ? "open" : "done" } : entry); saveWorkspace(next, button);
       }));
