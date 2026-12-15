@@ -181,6 +181,95 @@
   const modules = (app.modules || []).map((m) => ({ name: m[0], description: m[2] || m[1] || "Organize work for this area." }));
   const dataEntries = (workspace) => Array.isArray(workspace?.data?.entries) ? workspace.data.entries : [];
 
+  let appStudioConfig = null;
+  let studioFilterQuery = "";
+  let studioExtraMeta = {};
+  (async () => {
+    try {
+      const mod = await import("/assets/nova-app-studios.js");
+      appStudioConfig = typeof mod.getAppStudioConfig === "function" ? mod.getAppStudioConfig(slug) : (mod.APP_STUDIOS?.[slug] || null);
+      if (appStudioConfig?.kicker && byId("product-category")) {
+        byId("product-category").textContent = `${app.category || "NOVA WORKSPACE"} · ${appStudioConfig.kicker}`;
+      }
+      const wsPanel = byId("workspace-panel");
+      if (wsPanel && !byId("app-studio-host")) {
+        const host = document.createElement("section");
+        host.id = "app-studio-host";
+        host.className = "app-studio";
+        wsPanel.prepend(host);
+      }
+      renderAppStudioExtras();
+    } catch {}
+  })();
+
+  function collectStudioMeta() {
+    const meta = { ...studioExtraMeta };
+    document.querySelectorAll("[data-studio-field]").forEach((el) => {
+      const key = el.getAttribute("data-studio-field");
+      const val = String(el.value || "").trim();
+      if (key && val) meta[key] = val;
+    });
+    return meta;
+  }
+
+  function renderStudioFieldInputs(areaName) {
+    const fields = appStudioConfig?.fields || [];
+    if (!fields.length) return "";
+    return `<div class="studio-fields">${fields.map((f) => {
+      const label = esc(f.label || f.name);
+      const name = esc(f.name);
+      if (f.type === "select" && Array.isArray(f.options)) {
+        return `<label>${label}<select data-studio-field="${name}" data-area="${esc(areaName)}"><option value="">— Select —</option>${f.options.map((opt) => `<option value="${esc(opt)}">${esc(opt)}</option>`).join("")}</select></label>`;
+      }
+      const type = esc(f.type || "text");
+      const ph = esc(f.placeholder || "");
+      const req = f.required ? "required" : "";
+      return `<label>${label}<input type="${type}" data-studio-field="${name}" data-area="${esc(areaName)}" placeholder="${ph}" ${req}></label>`;
+    }).join("")}</div>`;
+  }
+
+  function renderMetaPills(entry) {
+    const meta = entry?.meta;
+    if (!meta || typeof meta !== "object") return "";
+    const pills = Object.entries(meta)
+      .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== "")
+      .map(([k, v]) => `<span class="item-meta-tag">${esc(k)}: ${esc(v)}</span>`);
+    return pills.length ? `<div class="item-meta-tags">${pills.join("")}</div>` : "";
+  }
+
+  function renderAppStudioExtras() {
+    const host = byId("app-studio-host");
+    if (!host || !appStudioConfig?.renderExtra || !state.workspace) {
+      if (host) host.innerHTML = "";
+      return;
+    }
+    const entries = dataEntries(state.workspace);
+    appStudioConfig.renderExtra(host, {
+      slug,
+      app,
+      workspace: state.workspace,
+      entries,
+      onFilterChange: (q) => {
+        studioFilterQuery = q;
+        renderWorkspaces();
+      },
+      onAddEntry: async (newItem) => {
+        const next = [...entries, {
+          id: crypto.randomUUID(),
+          area: newItem.area || modules[0]?.name || "Workspace",
+          title: String(newItem.title || "Item").slice(0, 160),
+          details: String(newItem.details || "").slice(0, 4000),
+          status: newItem.status === "done" ? "done" : "open",
+          meta: newItem.meta || {},
+          created_at: new Date().toISOString()
+        }];
+        await saveWorkspace(next);
+      },
+      onNotify: (msg, kind = "") => notice(msg, kind)
+    });
+  }
+
+
   function showAuth() {
     byId("auth-panel").hidden = false;
     byId("workspace-panel").hidden = true;
@@ -209,6 +298,7 @@
       const option = document.createElement("option"); option.value = workspace.workspaceId; option.textContent = workspace.name; select.append(option);
     }
     select.value = state.workspace?.workspaceId || "";
+    renderAppStudioExtras();
     renderOverview();
     byId("workspace-empty").hidden = state.workspaces.length > 0;
     byId("areas").replaceChildren();
@@ -216,13 +306,13 @@
     const entries = dataEntries(state.workspace);
     for (const [index, area] of modules.entries()) {
       const section = document.createElement("section"); section.className = "area";
-      const areaEntries = entries.filter((entry) => entry.area === area.name);
+      const areaEntries = entries.filter((entry) => entry.area === area.name && (!studioFilterQuery || `${entry.title} ${entry.details || ""} ${JSON.stringify(entry.meta || {})}`.toLowerCase().includes(studioFilterQuery)));
       section.innerHTML = `<h2>${esc(area.name)}</h2><p>${esc(area.description)}</p>
-        <form class="area-form panel" data-area="${esc(area.name)}"><label>New item<input name="title" required maxlength="160" placeholder="Add to ${esc(area.name)}"></label><label>Details<textarea name="details" maxlength="4000" placeholder="Notes, owner, due date, or context"></textarea></label><button class="primary">Add item</button></form>
-        <div class="items">${areaEntries.length ? "" : `<p class="area-empty">Nothing here yet. Add your first item above.</p>`}${areaEntries.map((entry) => `<article class="item ${entry.status === "done" ? "done" : ""}"><div class="item-top"><strong>${esc(entry.title)}</strong><div class="item-actions"><button class="quiet" data-toggle="${esc(entry.id)}">${entry.status === "done" ? "Reopen" : "Complete"}</button><button class="quiet" data-delete="${esc(entry.id)}" aria-label="Delete ${esc(entry.title)}">Delete</button></div></div>${entry.details ? `<p>${esc(entry.details)}</p>` : ""}<p class="fine">${entry.status === "done" ? "Completed" : "Open"}</p></article>`).join("")}</div>`;
+        <form class="area-form panel" data-area="${esc(area.name)}"><label>New item<input name="title" required maxlength="160" placeholder="Add to ${esc(area.name)}"></label><label>Details<textarea name="details" maxlength="4000" placeholder="Notes, owner, due date, or context"></textarea></label>${renderStudioFieldInputs(area.name)}<button class="primary">${esc(appStudioConfig?.ctaLabel || "Add item")}</button></form>
+        <div class="items">${areaEntries.length ? "" : `<p class="area-empty">Nothing here yet. Add your first item above.</p>`}${areaEntries.map((entry) => `<article class="item ${entry.status === "done" ? "done" : ""}"><div class="item-top"><strong>${esc(entry.title)}</strong><div class="item-actions"><button class="quiet" data-toggle="${esc(entry.id)}">${entry.status === "done" ? "Reopen" : "Complete"}</button><button class="quiet" data-delete="${esc(entry.id)}" aria-label="Delete ${esc(entry.title)}">Delete</button></div></div>${renderMetaPills(entry)}${entry.details ? `<p>${esc(entry.details)}</p>` : ""}<p class="fine">${entry.status === "done" ? "Completed" : "Open"}</p></article>`).join("")}</div>`;
       section.querySelector("form").addEventListener("submit", async (event) => {
         event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);
-        const next = [...entries, { id: crypto.randomUUID(), area: area.name, title: String(fd.get("title") || "").trim(), details: String(fd.get("details") || "").trim(), status: "open", created_at: new Date().toISOString() }];
+        const meta = collectStudioMeta(); const next = [...entries, { id: crypto.randomUUID(), area: area.name, title: String(fd.get("title") || "").trim(), details: String(fd.get("details") || "").trim(), status: "open", ...(Object.keys(meta).length ? { meta } : {}), created_at: new Date().toISOString() }];
         await saveWorkspace(next, form.querySelector("button"));
       });
       section.querySelectorAll("[data-toggle]").forEach((button) => button.addEventListener("click", () => {
@@ -461,6 +551,100 @@
     catch(error){byId("policy-import-status").textContent=`Policy import failed: ${error.message}`;}
     finally{button.disabled=false;}
   });
+  function parseTargetHost(rawValue) {
+    const trimmed = String(rawValue || "").trim();
+    if (!trimmed) return { host: "", normalizedUrl: "", valid: false };
+    try {
+      const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+      const parsed = new URL(candidate);
+      return {
+        host: parsed.hostname.toLowerCase().replace(/\.$/, ""),
+        normalizedUrl: parsed.toString(),
+        valid: Boolean(parsed.hostname),
+      };
+    } catch {
+      return { host: "", normalizedUrl: "", valid: false };
+    }
+  }
+
+  function matchHostAgainstPattern(host, pattern) {
+    const cleanHost = String(host || "").toLowerCase().replace(/\.$/, "");
+    const cleanPat = String(pattern || "").trim().toLowerCase().replace(/\.$/, "");
+    if (!cleanHost || !cleanPat) return false;
+    if (cleanPat.startsWith("*.")) {
+      const suffix = cleanPat.slice(2);
+      return cleanHost === suffix || cleanHost.endsWith(`.${suffix}`);
+    }
+    return cleanHost === cleanPat;
+  }
+
+  function evaluateProgramScope(program, host) {
+    if (!program) return { allowed: false, reason: "Select an authorized program first." };
+    const expired = program.expiresAt ? new Date(program.expiresAt).getTime() <= Date.now() : false;
+    if (expired) return { allowed: false, reason: "Program authorization has expired." };
+    if (program.scopeReviewStatus && program.scopeReviewStatus !== "verified") {
+      return { allowed: false, reason: `Scope status is "${program.scopeReviewStatus}" — review scope first.` };
+    }
+    const excluded = (program.excludedAssets || []).some((ex) => matchHostAgainstPattern(host, ex));
+    if (excluded) return { allowed: false, reason: `${host} matches an excluded asset in ${program.name}.` };
+    const included = (program.assets || []).some((inc) => matchHostAgainstPattern(host, inc));
+    if (!included) return { allowed: false, reason: `${host} is not in ${program.name}'s listed in-scope assets.` };
+    return { allowed: true, reason: `${host} is in reviewed scope for ${program.name}.` };
+  }
+
+  async function runAutoUrlTriage({ auto = true } = {}) {
+    const form = byId("finding-form");
+    const box = byId("url-triage-box");
+    if (!form || !box) return;
+    const rawAsset = String(form.elements.asset?.value || "").trim();
+    const parsed = parseTargetHost(rawAsset);
+    if (!parsed.valid) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const programId = String(form.elements.program_id?.value || "");
+    const program = (state.programs || []).find((p) => p.programId === programId);
+    const scopeCheck = evaluateProgramScope(program, parsed.host);
+
+    byId("url-triage-title").textContent = `Target: ${parsed.host}`;
+    byId("url-triage-badge").textContent = scopeCheck.allowed ? "In scope" : "Blocked / Unverified";
+    byId("url-triage-detail").textContent = scopeCheck.reason;
+
+    if (!scopeCheck.allowed) return;
+
+    const titleInput = form.elements.title;
+    const summaryInput = form.elements.summary;
+    if (!titleInput.value.trim()) {
+      titleInput.value = `Triage review: ${parsed.host}`;
+    }
+    if (!summaryInput.value.trim()) {
+      summaryInput.value = `Program: ${program.name} (${program.scopeVersion})\nTarget: ${parsed.normalizedUrl || parsed.host}\nScope check: ${scopeCheck.reason}\nStatus: Queued for non-destructive review.`;
+    }
+
+    if (!auto) {
+      try {
+        const res = await api("/bounty/triage", {
+          method: "POST",
+          body: JSON.stringify({ program_id: program.programId, target_url: parsed.normalizedUrl, host: parsed.host }),
+        });
+        if (res?.notes) {
+          byId("url-triage-detail").textContent = `${scopeCheck.reason} — ${res.notes}`;
+        }
+      } catch {}
+    }
+  }
+
+  let urlTriageTimer = null;
+  const scheduleUrlTriage = () => {
+    clearTimeout(urlTriageTimer);
+    urlTriageTimer = setTimeout(() => { runAutoUrlTriage({ auto: true }); }, 250);
+  };
+  byId("finding-asset")?.addEventListener("input", scheduleUrlTriage);
+  byId("finding-asset")?.addEventListener("change", () => runAutoUrlTriage({ auto: true }));
+  byId("finding-form")?.elements.program_id?.addEventListener("change", () => runAutoUrlTriage({ auto: true }));
+  byId("run-url-triage")?.addEventListener("click", () => runAutoUrlTriage({ auto: false }));
+
   byId("finding-form")?.addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget; const fd = new FormData(form);
     const payload = Object.fromEntries(["program_id","asset","title","severity","summary"].map((key) => [key, String(fd.get(key) || "").trim()]));
@@ -534,4 +718,135 @@
       else { showAuth(); byId("auth-form").querySelectorAll("input,button").forEach((el) => { el.disabled = true; }); notice("The NOVA platform API is not connected. Configure this app's PLATFORM_API_URL and API service before enabling account access.", "error"); }
     }
   })();
+})();
+
+
+(function initNovaStudioEnhancements() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  const appSlug = (document.body && document.body.dataset && document.body.dataset.app) ||
+    (location.pathname.split("/").filter(Boolean)[0]) || "nova-fleet";
+  const storageKey = "nova_studio_items_" + appSlug;
+
+  function readItems() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeItems(items) {
+    try { localStorage.setItem(storageKey, JSON.stringify(items)); } catch {}
+  }
+
+  function renderStudioPanel() {
+    if (document.getElementById("nova-studio-workspace")) return;
+    const host = document.querySelector("main") || document.body;
+    const panel = document.createElement("section");
+    panel.id = "nova-studio-workspace";
+    panel.style.cssText = "margin:24px auto;max-width:1120px;padding:18px;border:1px solid rgba(148,163,184,.25);border-radius:12px;background:rgba(15,23,42,.65);color:#e2e8f0;";
+    panel.innerHTML = `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+        <div>
+          <h2 style="margin:0;font-size:1.1rem;">${appSlug} Studio & Workflow Queue</h2>
+          <p style="margin:4px 0 0;font-size:.875rem;color:#94a3b8;">Create, filter, and advance active operational tasks for ${appSlug}.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="nova-studio-filter" style="padding:6px 10px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;">
+            <option value="all">All statuses</option>
+            <option value="queued">Queued</option>
+            <option value="active">Active</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+      </div>
+      <form id="nova-studio-form" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+        <input id="nova-studio-title" type="text" required placeholder="New task or workflow item..." style="flex:1 1 240px;padding:8px 12px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #334155;" />
+        <input id="nova-studio-owner" type="text" placeholder="Owner / module" style="width:180px;padding:8px 12px;border-radius:8px;background:#0f172a;color:#fff;border:1px solid #334155;" />
+        <button type="submit" style="padding:8px 14px;border-radius:8px;background:#2563eb;color:#fff;border:0;cursor:pointer;font-weight:600;">Add Item</button>
+      </form>
+      <ul id="nova-studio-list" style="list-style:none;padding:0;margin:0;display:grid;gap:8px;"></ul>
+    `;
+    host.appendChild(panel);
+
+    const listEl = panel.querySelector("#nova-studio-list");
+    const filterEl = panel.querySelector("#nova-studio-filter");
+    const formEl = panel.querySelector("#nova-studio-form");
+
+    function draw() {
+      const statusFilter = filterEl.value;
+      const items = readItems().filter((it) => statusFilter === "all" || it.status === statusFilter);
+      if (!items.length) {
+        listEl.innerHTML = '<li style="padding:10px;border-radius:8px;background:rgba(30,41,59,.6);color:#94a3b8;">No workflow items in this view yet.</li>';
+        return;
+      }
+      listEl.innerHTML = "";
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        li.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;background:rgba(30,41,59,.75);";
+        const meta = document.createElement("div");
+        meta.innerHTML = `<strong></strong> <span style="font-size:.8rem;color:#94a3b8;"></span>`;
+        meta.querySelector("strong").textContent = item.title;
+        meta.querySelector("span").textContent = " · " + (item.owner || "general") + " · [" + item.status + "]";
+
+        const actions = document.createElement("div");
+        actions.style.display = "flex";
+        actions.style.gap = "6px";
+
+        const cycleBtn = document.createElement("button");
+        cycleBtn.type = "button";
+        cycleBtn.textContent = item.status === "queued" ? "Start" : item.status === "active" ? "Complete" : "Reopen";
+        cycleBtn.style.cssText = "padding:4px 10px;border-radius:6px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;cursor:pointer;";
+        cycleBtn.addEventListener("click", () => {
+          const nextStatus = item.status === "queued" ? "active" : item.status === "active" ? "done" : "queued";
+          const updated = readItems().map((x) => (x.id === item.id ? { ...x, status: nextStatus } : x));
+          writeItems(updated);
+          draw();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.textContent = "Remove";
+        delBtn.style.cssText = "padding:4px 10px;border-radius:6px;background:#450a0a;color:#fecaca;border:1px solid #7f1d1d;cursor:pointer;";
+        delBtn.addEventListener("click", () => {
+          writeItems(readItems().filter((x) => x.id !== item.id));
+          draw();
+        });
+
+        actions.append(cycleBtn, delBtn);
+        li.append(meta, actions);
+        listEl.appendChild(li);
+      });
+    }
+
+    formEl.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const titleInput = panel.querySelector("#nova-studio-title");
+      const ownerInput = panel.querySelector("#nova-studio-owner");
+      const title = (titleInput.value || "").trim();
+      if (!title) return;
+      const items = readItems();
+      items.unshift({
+        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
+        title,
+        owner: (ownerInput.value || "").trim() || appSlug,
+        status: "queued",
+      });
+      writeItems(items);
+      titleInput.value = "";
+      ownerInput.value = "";
+      draw();
+    });
+
+    filterEl.addEventListener("change", draw);
+    draw();
+  }
+
+  window.novaStudioWorkspaceMount = renderStudioPanel;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", renderStudioPanel, { once: true });
+  } else {
+    renderStudioPanel();
+  }
 })();

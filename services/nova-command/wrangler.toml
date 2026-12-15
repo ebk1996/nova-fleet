@@ -6,8 +6,8 @@ workers_dev = true
 
 [vars]
 COOKIE_DOMAIN = ".novacode.win"
-NOVA_BILLING_ENABLED = "false"
-NOVA_BILLING_MODE = "test"
+NOVA_BILLING_ENABLED = "true"
+NOVA_BILLING_MODE = "live"
 # "true" locks every dashboard until the user has a paid plan. "false" keeps the free tier.
 NOVA_REQUIRE_PAID_DASHBOARD = "false"
 NOVA_BASIC_MONTHLY_PRICE_USD = "10"

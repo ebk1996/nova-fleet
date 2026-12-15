@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check packages/nova-dashboard/dashboard.js packages/nova-dashboard/app-studios.js scripts/build-app-dashboards.mjs && npm run build",
+    "build": "node scripts/build-app-dashboards.mjs"
   },
   "keywords": [],
   "type": "commonjs"

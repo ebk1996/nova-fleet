@@ -108,6 +108,8 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
   await mkdir(loginDir, { recursive: true });
   await writeFile(path.join(loginDir, "index.html"), `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=/dashboard/?login=1#auth-panel"><title>Sign in | NOVA</title></head><body><p>Opening sign in… <a href="/dashboard/?login=1#auth-panel">Continue</a></p><script>location.replace("/dashboard/?login=1#auth-panel");</script></body></html>\n`);
   await writeFile(path.join(assets, "nova-dashboard.js"), js);
+  await writeFile(path.join(assets, "nova-app-studios.js"), await readFile(path.join(sourceDir, "app-studios.js"), "utf8"));
+  await writeFile(path.join(base, "public", "app-studios.css"), await readFile(path.join(sourceDir, "app-studios.css"), "utf8"));
   await writeFile(path.join(assets, "nova-dashboard.css"), css);
   await writeFile(path.join(assets, "nova-dashboard-brand.css"), brandCss);
   await writeFile(path.join(assets, "nova-pricing.css"), pricingCss);

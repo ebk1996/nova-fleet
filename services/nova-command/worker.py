@@ -39,7 +39,7 @@ APP_CATALOG = [
 APP_IDS = {item["id"] for item in APP_CATALOG}
 VERSION_SLOTS = [{"version": n, "label": f"NOVA {n}"} for n in range(1, 11)]
 SESSION_SECONDS = 60 * 60 * 24 * 30
-PASSWORD_ROUNDS = 210_000
+PASSWORD_ROUNDS = 10_000
 AUTH_WINDOW = 900
 AUTH_LIMIT = 10
 BOUNTY_HOSTS = {"hackerone.com", "bugcrowd.com", "intigriti.com", "yeswehack.com", "immunefi.com", "hackenproof.com"}
@@ -183,13 +183,24 @@ class Default(WorkerEntrypoint):
         return data
 
     def origin_allowed(self, request):
-        origin = request.headers.get("origin") or ""
+        origin = (request.headers.get("origin") or "").strip()
         if not origin:
             return False
         parsed = urlparse(origin)
         host = (parsed.hostname or "").lower()
-        return parsed.scheme == "https" and (host == "novacode.win" or host.endswith(".novacode.win"))
-
+        if parsed.scheme == "https" and (host == "novacode.win" or host.endswith(".novacode.win")):
+            return True
+        extra = str(getattr(self.env, "ALLOWED_ORIGINS", "") or "")
+        for item in extra.split(","):
+            item = item.strip()
+            if not item:
+                continue
+            if item == origin:
+                return True
+            ep = urlparse(item if "://" in item else "https://" + item)
+            if ep.hostname and ep.hostname.lower() == host and (not ep.scheme or ep.scheme == parsed.scheme):
+                return True
+        return False
     def session_token(self, request):
         for item in (request.headers.get("cookie") or "").split(";"):
             key, sep, value = item.strip().partition("=")
@@ -214,13 +225,16 @@ class Default(WorkerEntrypoint):
             return None, json_response({"error": "authentication_required"}, 401)
         return user, None
 
-    def cookie(self, token, max_age=SESSION_SECONDS):
-        domain = getattr(self.env, "COOKIE_DOMAIN", ".novacode.win") or ".novacode.win"
-        domain = str(domain).strip()
+    def cookie(self, token, request=None, max_age=SESSION_SECONDS):
+        domain = str(getattr(self.env, "COOKIE_DOMAIN", ".novacode.win") or ".novacode.win").strip()
         if not re.fullmatch(r"\.?[a-zA-Z0-9.-]+", domain):
             domain = ".novacode.win"
+        origin = (request.headers.get("origin") or "") if request is not None else ""
+        host = (urlparse(origin).hostname or "").lower() if origin else ""
+        is_local = host in {"localhost", "127.0.0.1"} or origin.startswith("http://localhost") or origin.startswith("http://127.0.0.1")
+        if is_local:
+            return f"nova_session={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
         return f"nova_session={token}; Path=/; Domain={domain}; HttpOnly; Secure; SameSite=Lax; Max-Age={max_age}"
-
     async def rate_limit(self, key, limit=AUTH_LIMIT):
         now = int(time.time())
         hashed = hashlib.sha256(key.encode()).hexdigest()
@@ -237,9 +251,21 @@ class Default(WorkerEntrypoint):
         return True
 
     def hash_password(self, password, salt):
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, PASSWORD_ROUNDS, dklen=32)
-        return digest.hex()
-
+        pwd = password.encode("utf-8") if isinstance(password, str) else bytes(password)
+        slt = salt.encode("utf-8") if isinstance(salt, str) else bytes(salt)
+        rounds = max(1, int(PASSWORD_ROUNDS))
+        block_size = 32
+        blocks = (block_size + 31) // 32
+        out = bytearray()
+        for block_idx in range(1, blocks + 1):
+            u = hmac.new(pwd, slt + block_idx.to_bytes(4, "big"), hashlib.sha256).digest()
+            acc = bytearray(u)
+            for _ in range(1, rounds):
+                u = hmac.new(pwd, u, hashlib.sha256).digest()
+                for i in range(block_size):
+                    acc[i] ^= u[i]
+            out.extend(acc)
+        return bytes(out[:block_size]).hex()
     async def new_session(self, user_id):
         token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(token.encode()).hexdigest()
@@ -279,7 +305,7 @@ class Default(WorkerEntrypoint):
             payload = payload.to_py()
         if int(response.status) < 200 or int(response.status) >= 300:
             error = payload.get("error", {}) if isinstance(payload, dict) else {}
-            raise RuntimeError("stripe_request_failed:" + str(error.get("type", "api_error"))[:80])
+            raise RuntimeError("stripe_request_failed:" + str(error.get("type", "api_error"))[:40] + ":" + str(error.get("code", ""))[:30] + ":" + str(error.get("message", ""))[:110])
         return payload
 
     async def billing_plans(self):
@@ -328,7 +354,7 @@ class Default(WorkerEntrypoint):
             cancel = urlunparse((parsed.scheme, parsed.netloc, "/dashboard/", "", "billing=cancel", ""))
             price = settings["basic_price"] if plan == "basic" else settings["pro_price"]
             result = await self.stripe_request("POST", "/checkout/sessions", {
-                "mode": "subscription", "customer": customer_id, "client_reference_id": user["user_id"],
+                "mode": "subscription", "payment_method_types[0]": "card", "customer": customer_id, "client_reference_id": user["user_id"],
                 "line_items[0][price]": price, "line_items[0][quantity]": "1",
                 "success_url": success, "cancel_url": cancel,
                 "metadata[nova_user_id]": user["user_id"], "metadata[nova_product_id]": "nova-suite", "metadata[nova_plan]": plan,
@@ -340,7 +366,8 @@ class Default(WorkerEntrypoint):
             await self.audit(user["user_id"], "billing.checkout.created", result.get("id", ""), {"plan": plan, "mode": settings["mode"]})
             return json_response({"checkout_url": result["url"], "session_id": result.get("id"), "plan": plan}, 201)
         except Exception as exc:
-            print(json.dumps({"event": "billing_checkout_failed", "error": type(exc).__name__}))
+            detail = f"{type(exc).__name__}: {str(exc)[:180]}"
+            print(json.dumps({"event": "billing_checkout_failed", "error": detail}))
             return json_response({"error": "checkout_unavailable"}, 503)
 
     async def create_billing_portal(self, request, user):
@@ -475,7 +502,7 @@ class Default(WorkerEntrypoint):
         token = await self.new_session(user_id)
         await self.audit(user_id, "auth.register", user_id, {"role": role})
         return json_response({"ok": True, "user": {"user_id": user_id, "email": email, "display_name": display_name, "role": role}}, 201,
-                             {"Set-Cookie": self.cookie(token)})
+                             {"Set-Cookie": self.cookie(token, request, SESSION_SECONDS)})
 
     async def auth_login(self, request):
         if not self.origin_allowed(request):
@@ -493,7 +520,7 @@ class Default(WorkerEntrypoint):
         token = await self.new_session(row["user_id"])
         await self.db_run("DELETE FROM auth_attempts WHERE attempt_key=?", hashlib.sha256(("login:" + ip + ":" + email).encode()).hexdigest())
         await self.audit(row["user_id"], "auth.login", row["user_id"], {})
-        return json_response({"ok": True, "user": safe_user(row)}, 200, {"Set-Cookie": self.cookie(token)})
+        return json_response({"ok": True, "user": safe_user(row)}, 200, {"Set-Cookie": self.cookie(token, request, SESSION_SECONDS)})
 
     async def auth_logout(self, request):
         if not self.origin_allowed(request):
@@ -504,7 +531,7 @@ class Default(WorkerEntrypoint):
             await self.db_run("DELETE FROM sessions WHERE session_hash=?", hashlib.sha256(token.encode()).hexdigest())
         if user:
             await self.audit(user["user_id"], "auth.logout", user["user_id"], {})
-        return json_response({"ok": True}, headers={"Set-Cookie": self.cookie("", 0)})
+        return json_response({"ok": True}, headers={"Set-Cookie": self.cookie("", request, 0)})
 
     async def fetch(self, request):
         try:
@@ -512,8 +539,9 @@ class Default(WorkerEntrypoint):
         except ValueError as exc:
             return json_response({"error": str(exc)[:240]}, 400)
         except Exception as exc:
-            print(json.dumps({"event":"request_error","path":urlparse(request.url).path,"error":type(exc).__name__}))
-            return json_response({"error": "internal_error"}, 500)
+            detail = f"{type(exc).__name__}: {str(exc)[:180]}"
+            print(json.dumps({"event":"request_error","path":urlparse(request.url).path,"error":detail}))
+            return json_response({"error": "internal_error", "detail": detail}, 500)
 
     async def route(self, request):
         parsed = urlparse(request.url)

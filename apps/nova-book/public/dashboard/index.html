@@ -114,7 +114,12 @@
           <form id="finding-form" class="form inset">
             <h3>Record a finding</h3>
             <label>Authorized program<select name="program_id" required></select></label>
-            <label>In-scope asset<input name="asset" required maxlength="500"></label>
+            <label>In-scope asset or URL<input name="asset" id="finding-asset" required maxlength="500" placeholder="https://app.example.com/path or host.example.com"></label>
+            <div id="url-triage-box" class="item" hidden>
+              <div class="item-top"><strong id="url-triage-title">URL triage</strong><span id="url-triage-badge" class="badge">Pending</span></div>
+              <p id="url-triage-detail" class="fine"></p>
+              <button type="button" class="quiet" id="run-url-triage">Run scope &amp; triage check</button>
+            </div>
             <label>Finding title<input name="title" required maxlength="180"></label>
             <label>Severity<select name="severity"><option>informational</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></label>
             <label>Summary<textarea name="summary" required rows="4" maxlength="8000"></textarea></label>

@@ -1,0 +1,15 @@
+/* packages/nova-dashboard/app-studios.css */
+.app-studio{margin-bottom:20px}
+.studio-card{border:1px solid var(--line);border-radius:16px;background:linear-gradient(150deg,#111d30,#0c1422);padding:18px;display:grid;gap:12px}
+.studio-card.warn-card{border-color:#7c5a24;background:linear-gradient(150deg,#22190c,#111520)}
+.studio-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.studio-head h3{margin:2px 0 0;font-size:17px}
+.studio-inline-form{display:flex;gap:10px;flex-wrap:wrap}
+.studio-inline-form input{flex:1;min-width:220px}
+.studio-pills{display:flex;gap:8px;flex-wrap:wrap}
+.studio-output{padding:11px 13px;border-radius:10px;background:#080e19;border:1px solid #25364d;color:var(--muted);font-size:13px;line-height:1.5}
+.studio-output.ok{border-color:#266b56;color:#bfffe7}
+.studio-output.err{border-color:#8a4049;color:#ffd2d5}
+.studio-mini-btn{padding:6px 10px;min-height:32px;font-size:12px;margin-left:8px}
+.item-meta-tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.item-meta-tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#152236;border:1px solid #2b3f5c;color:var(--accent)}
