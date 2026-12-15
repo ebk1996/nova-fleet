@@ -112,10 +112,10 @@
       byId("membership-title").textContent = title;
       byId("membership-badge").textContent = plan.toUpperCase();
       byId("membership-description").textContent = state.entitlements.payment_overdue
-        ? "Your last payment didn't go through. Update your card to restore paid features."
+        ? "Your last payment didn't go through. Update your card to keep backups and Pro tools."
         : state.entitlements.subscribed
-          ? "Your subscription is active in all 16 NOVA dashboards."
-          : "Your account works across all 16 dashboards. Basic adds ten versioned backup slots with restore.";
+          ? "Paid tools stay on in all 16 dashboards until this period ends. Manage the card or plan here instead of starting a second checkout."
+          : "Start free. Basic keeps ten restorable snapshots of your work. Pro adds Command planning and Sentinel bounty records.";
       const subscription = state.entitlements.subscription;
       byId("membership-renewal").textContent = subscription?.current_period_end
         ? `${subscription.cancel_at_period_end ? "Access ends" : "Renews"} ${new Date(subscription.current_period_end * 1000).toLocaleDateString()}.`

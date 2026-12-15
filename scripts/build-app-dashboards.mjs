@@ -57,8 +57,30 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     .replace("</head>", '<link rel="stylesheet" href="/assets/nova-product-content.css"><link rel="stylesheet" href="/assets/nova-contact.css"><script src="/assets/nova-contact.js" defer></script></head>')
     .replace("</body>", `${contactHtml}</body>`);
   if (brandedLanding !== landing) await writeFile(landingPath, brandedLanding);
-  const canonical = brandedLanding.match(/<link rel="canonical" href="(https:\/\/[^\"]+)"/)?.[1];
-  if (!canonical) throw new Error(`${app.name}: canonical URL missing from public landing page`);
+  const withSeo = await readFile(landingPath, "utf8");
+  const origin = (withSeo.match(/<link rel="canonical" href="(https:\/\/[^"]+)"/)?.[1] || "").replace(/\/$/, "");
+  if (!origin) throw new Error(`${app.name}: canonical URL missing from public landing page`);
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: config.name,
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    url: origin + "/",
+    description: config.description,
+    offers: [
+      { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free workspace" },
+      { "@type": "Offer", price: "10", priceCurrency: "USD", description: "Basic monthly" },
+      { "@type": "Offer", price: "30", priceCurrency: "USD", description: "Pro monthly" }
+    ]
+  });
+  const seoHead = `<link rel="canonical" href="${origin}/"><meta property="og:url" content="${origin}/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(config.name)} | NOVA"><meta name="twitter:description" content="${escapeHtml(config.description)}"><script type="application/ld+json">${jsonLd}</script>`;
+  const convert = `<section id="nova-convert"><div class="section-head"><div><h2>Start free. Keep the work.</h2><p>Create one NOVA account and use it on every product. Upgrade only when you want restorable snapshots or Pro tools.</p></div><span class="micro">SIGN UP</span></div><div class="modules"><article class="module"><div class="module-icon">1</div><h3>Open a free workspace</h3><p>No card. Your data stays private to your account and can be downloaded as JSON.</p><a class="module-foot" href="/dashboard/?login=1">CREATE AN ACCOUNT ↗</a></article><article class="module"><div class="module-icon">2</div><h3>Stay for the record</h3><p>Basic keeps ten snapshots with a safety copy before every restore. That is the reason teams do not start over.</p><a class="module-foot" href="/dashboard/#pricing-panel">SEE BASIC ↗</a></article><article class="module"><div class="module-icon">3</div><h3>Leave without losing the month</h3><p>Turn renewal off in the billing portal. Paid tools stay on until the period you already paid for ends.</p><a class="module-foot" href="/docs/">READ THE API ↗</a></article></div></section>`;
+  let seoLanding = withSeo.replace(/<link rel="canonical" href="https:\/\/[^"]+">/, seoHead);
+  seoLanding = seoLanding.replace(/<section id="nova-convert">[\s\S]*?<\/section>/, "");
+  seoLanding = seoLanding.replace("<footer>", `${convert}<footer>`);
+  if (seoLanding !== withSeo) await writeFile(landingPath, seoLanding);
+  const canonical = origin;
   const out = path.join(base, "public", "dashboard");
   const assets = path.join(base, "public", "assets");
   await mkdir(out, { recursive: true });
@@ -104,7 +126,7 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     .replace('run_worker_first = ["/health", "/api/*"]', 'run_worker_first = ["/health", "/api/*", "/contact"]');
   await writeFile(workerConfigPath, workerConfig);
   await writeFile(path.join(base, "public", "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /login/\nDisallow: /api/\nSitemap: ${canonical}/sitemap.xml\n`);
-  await writeFile(path.join(base, "public", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${canonical}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url></urlset>\n`);
+  await writeFile(path.join(base, "public", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${canonical}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url><url><loc>${canonical}/docs/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url></urlset>\n`);
   built++;
 }
 if (built !== 16) throw new Error(`Expected dashboards for 16 apps; generated ${built}`);
