@@ -14,9 +14,25 @@
   <script src="/assets/nova-dashboard.js" defer></script>
 </head>
 <body data-layout="editorial">
+  <div class="app-shell">
+  <aside id="nova-sidebar" class="nova-sidebar" aria-label="NOVA">
+    <p class="side-kicker">NOVA</p>
+    <nav class="side-nav">
+      <button type="button" data-jump="membership-panel">Plan</button>
+      <button type="button" data-jump="workspace-panel">Workspace</button>
+      <button type="button" data-jump="portfolio-panel">Fleet</button>
+      <button type="button" data-jump="backup-panel">Backups</button>
+      <button type="button" data-jump="automation-panel">Command</button>
+      <button type="button" data-jump="bounty-panel">Bounty</button>
+      <button type="button" data-jump="pricing-panel">Billing</button>
+      <button type="button" data-jump="admin-panel">Admin</button>
+    </nav>
+    <p class="side-hint">Jump with <kbd>Ctrl</kbd><kbd>K</kbd></p>
+  </aside>
+  <div class="app-main">
   <header class="topbar">
     <a class="brand" href="/" aria-label="NOVA home"><span class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 24V8l16 16V8"/><path class="orbit" d="M5.5 17.5c2.8-2.2 5.6-3.1 8.3-2.6"/><circle cx="24" cy="8" r="2.2"/></svg></span><span id="brand-name">NOVA</span></a>
-    <nav><button class="nova-contact-open" type="button" data-contact-open>Contact</button><a href="/">Product home</a><a href="/docs/">API docs</a><span id="account-label">Not signed in</span><button id="sign-out" class="quiet" hidden>Sign out</button></nav>
+    <nav><button id="sidebar-toggle" class="quiet sidebar-toggle" type="button" aria-expanded="true" aria-controls="nova-sidebar">Sidebar</button><button id="command-open" class="quiet" type="button">Search</button><a href="/">Product home</a><a href="/docs/">API docs</a><span id="account-label">Not signed in</span><button id="sign-out" class="quiet" hidden>Sign out</button></nav>
   </header>
   <main class="wrap">
     <section class="intro">
@@ -140,6 +156,14 @@
     </section>
     <footer>Workspace data is private to your account and this NOVA product.</footer>
   </main>
+  </div>
+  </div>
+  <div id="command-palette" class="palette" hidden>
+    <div class="palette-card" role="dialog" aria-modal="true" aria-label="Command palette">
+      <input id="command-input" type="search" placeholder="Jump, create, or sign out" autocomplete="off">
+      <ul id="command-list"></ul>
+    </div>
+  </div>
 <dialog class="nova-contact" id="nova-contact-dialog" aria-labelledby="nova-contact-title">
   <form class="nova-contact-card" id="nova-contact-form">
     <div class="nova-contact-head"><div><p class="nova-contact-kicker">NOVA · CONTACT</p><h2 id="nova-contact-title">Let’s talk.</h2><p>Send a note to the NOVA team. We’ll reply to the email you provide.</p></div><button class="nova-contact-close" type="button" data-contact-close aria-label="Close contact form">×</button></div>

@@ -467,6 +467,65 @@
     try { await api("/bounty/findings", { method: "POST", body: JSON.stringify(payload) }); form.reset(); await loadBounty(); notice("Private draft finding saved.", "success"); } catch (error) { notice(`Could not save finding: ${error.message}`, "error"); }
   });
 
+  const shell = document.querySelector(".app-shell");
+  const sideToggle = byId("sidebar-toggle");
+  const sideKey = "nova-sidebar";
+  const setSidebar = (open, persist = true) => {
+    shell.classList.toggle("is-collapsed", !open);
+    sideToggle.setAttribute("aria-expanded", String(open));
+    sideToggle.textContent = open ? "Hide sidebar" : "Show sidebar";
+    if (persist) { try { localStorage.setItem(sideKey, open ? "open" : "closed"); } catch {} }
+  };
+  let stored = null;
+  try { stored = localStorage.getItem(sideKey); } catch {}
+  setSidebar(stored ? stored === "open" : matchMedia("(min-width: 960px)").matches, false);
+  sideToggle.addEventListener("click", () => setSidebar(shell.classList.contains("is-collapsed")));
+  const jumps = [
+    ["Plan", "membership-panel"],
+    ["Workspace", "workspace-panel"],
+    ["Fleet", "portfolio-panel"],
+    ["Backups", "backup-panel"],
+    ["Command", "automation-panel"],
+    ["Bounty", "bounty-panel"],
+    ["Billing", "pricing-panel"],
+    ["Admin", "admin-panel"],
+    ["New workspace", "new-workspace-name"],
+    ["Sign out", "sign-out"]
+  ];
+  const go = (id) => {
+    const node = byId(id);
+    if (!node || node.hidden) { notice("That section is not open yet. Sign in or pick a plan first.", "error"); return; }
+    if (id === "new-workspace-name") node.focus();
+    if (id === "sign-out") { node.click(); return; }
+    node.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelectorAll(".side-nav button").forEach((button) => button.toggleAttribute("aria-current", button.dataset.jump === id));
+  };
+  document.querySelectorAll(".side-nav button").forEach((button) => button.addEventListener("click", () => go(button.dataset.jump)));
+  const palette = byId("command-palette");
+  const commandInput = byId("command-input");
+  const commandList = byId("command-list");
+  let commandIndex = 0;
+  const renderCommands = () => {
+    const query = commandInput.value.trim().toLowerCase();
+    const items = jumps.filter(([label]) => label.toLowerCase().includes(query));
+    commandList.innerHTML = items.map(([label, id], index) => `<li><button type="button" data-cmd="${id}" aria-selected="${index === commandIndex}">${esc(label)}</button></li>`).join("") || "<li><button type='button' disabled>No matches</button></li>";
+    commandList.querySelectorAll("button[data-cmd]").forEach((button) => button.addEventListener("click", () => { closePalette(); go(button.dataset.cmd); }));
+  };
+  const openPalette = () => { palette.hidden = false; commandIndex = 0; commandInput.value = ""; renderCommands(); commandInput.focus(); };
+  const closePalette = () => { palette.hidden = true; };
+  byId("command-open").addEventListener("click", openPalette);
+  palette.addEventListener("click", (event) => { if (event.target === palette) closePalette(); });
+  commandInput.addEventListener("input", () => { commandIndex = 0; renderCommands(); });
+  document.addEventListener("keydown", (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); palette.hidden ? openPalette() : closePalette(); return; }
+    if (palette.hidden) return;
+    const buttons = [...commandList.querySelectorAll("button[data-cmd]")];
+    if (event.key === "Escape") { event.preventDefault(); closePalette(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); commandIndex = Math.min(commandIndex + 1, Math.max(buttons.length - 1, 0)); renderCommands(); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); commandIndex = Math.max(commandIndex - 1, 0); renderCommands(); }
+    else if (event.key === "Enter" && buttons[commandIndex]) { event.preventDefault(); closePalette(); go(buttons[commandIndex].dataset.cmd); }
+  });
+
   (async () => {
     if (new URLSearchParams(location.search).get("billing") === "cancel") remember(null);
     try { const me = await api("/auth/me"); state.user = me.user; await loadWorkspaces(); await renderBounty(); if (location.hash === "#pricing-panel") byId("pricing-panel").scrollIntoView(); }

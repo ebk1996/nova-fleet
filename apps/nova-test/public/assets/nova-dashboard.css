@@ -20,3 +20,27 @@ button{font-family:inherit}.primary,.quiet{min-height:40px;transition:filter .15
 .plan-card .quiet{margin-top:4px}
 .starter{margin-top:16px}
 @media(max-width:620px){.topbar{height:auto;min-height:64px;flex-wrap:wrap;padding:10px 16px;gap:8px;position:static}.topbar nav{flex-wrap:wrap}#account-label{display:none}.notice{position:static}.site-workflow-steps{grid-template-columns:1fr}}
+
+.app-shell{display:flex;min-height:100vh;align-items:stretch}
+.nova-sidebar{width:220px;flex:none;position:sticky;top:0;height:100vh;padding:22px 14px;border-right:1px solid #26354a;background:#0b1220;display:flex;flex-direction:column;gap:8px;z-index:4}
+.side-kicker{margin:0 8px 10px;color:#7dd3fc;font-size:11px;font-weight:800;letter-spacing:.16em}
+.side-nav{display:grid;gap:4px}
+.side-nav button{text-align:left;border:0;border-radius:10px;background:transparent;color:#c5d2e4;padding:9px 10px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.side-nav button:hover,.side-nav button[aria-current="true"]{background:#162338;color:#fff}
+.side-hint{margin-top:auto;color:#8494aa;font-size:11px}
+.side-hint kbd{border:1px solid #33435a;border-radius:5px;padding:1px 4px;margin-right:3px}
+.app-main{min-width:0;flex:1}
+.app-shell.is-collapsed .nova-sidebar{width:0;padding:0;border:0;overflow:hidden}
+.sidebar-toggle{min-height:36px}
+.palette{position:fixed;inset:0;z-index:20;background:#05080fcc;display:grid;place-items:start center;padding:12vh 16px 16px}
+.palette-card{width:min(560px,100%);border:1px solid #33435a;border-radius:16px;background:#101a2b;box-shadow:0 24px 80px #000a;padding:12px}
+#command-input{margin-bottom:8px}
+#command-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:320px;overflow:auto}
+#command-list button{width:100%;text-align:left;border:0;border-radius:10px;background:transparent;color:#edf3fb;padding:10px 12px;font:inherit;cursor:pointer}
+#command-list button[aria-selected="true"],#command-list button:hover{background:#1a2c44}
+.topbar nav{flex-wrap:wrap}
+@media(max-width:959px){
+  .nova-sidebar{position:fixed;left:0;transform:none}
+  .app-shell.is-collapsed .nova-sidebar{transform:translateX(-105%)}
+  .app-main{width:100%}
+}
