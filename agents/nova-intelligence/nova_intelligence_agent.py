@@ -62,7 +62,9 @@ def main():
     print("NOVA agent running. Ctrl+C to stop.")
     while True:
         try:
-            request(api,"/agent/heartbeat","POST",{"telemetry":telemetry()},token)
+            heartbeat=request(api,"/agent/heartbeat","POST",{"telemetry":{}},token)
+            if heartbeat.get("backgroundEnabled"):
+                request(api,"/agent/heartbeat","POST",{"telemetry":telemetry()},token)
             commands=request(api,"/agent/commands",token=token).get("commands",[])
             for command in commands:
                 if command.get("kind")=="scan":
