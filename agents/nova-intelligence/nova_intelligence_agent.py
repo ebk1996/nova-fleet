@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""NOVA local endpoint agent. Sends limited host telemetry; never uploads file contents."""
+from __future__ import annotations
+import argparse, getpass, hashlib, json, os, platform, shutil, subprocess, sys, time, urllib.error, urllib.request, uuid
+from pathlib import Path
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
+API_DEFAULT = "https://api.novacode.win"
+STATE = Path.home() / ".nova-intelligence" / "device.json"
+def request(api, path, method="GET", data=None, token=None):
+    body = json.dumps(data).encode() if data is not None else None
+    headers = {"Accept":"application/json"}
+    if body is not None: headers["Content-Type"]="application/json"
+    if token: headers["Authorization"]="Bearer "+token
+    req=urllib.request.Request(api.rstrip("/")+"/api/v1/intelligence"+path,data=body,headers=headers,method=method)
+    with urllib.request.urlopen(req,timeout=20) as response: return json.loads(response.read().decode())
+def save_state(value):
+    STATE.parent.mkdir(parents=True,exist_ok=True)
+    STATE.write_text(json.dumps(value),encoding="utf-8")
+    try: STATE.chmod(0o600)
+    except OSError: pass
+def pair(api, code):
+    result=request(api,"/pair","POST",{"code":code,"name":platform.node() or "NOVA endpoint","platform":platform.platform()})
+    save_state({"token":result["token"],"device_id":result["device_id"],"api":api})
+    print("Paired device:",result["device_id"])
+def telemetry():
+    if psutil is None: raise RuntimeError("Install psutil first: python -m pip install psutil")
+    processes=[]
+    for p in psutil.process_iter(["pid","name","username","status"]):
+        try: processes.append({"pid":p.info["pid"],"name":(p.info["name"] or "")[:100],"status":p.info["status"]})
+        except (psutil.NoSuchProcess,psutil.AccessDenied): pass
+    return {"platform":platform.system(),"hostname":platform.node()[:120],"cpu_percent":psutil.cpu_percent(interval=0.2),"memory_percent":psutil.virtual_memory().percent,"process_count":len(processes),"processes":processes[:500],"sampled_at":int(time.time())}
+def scan():
+    if platform.system()=="Windows":
+        powershell=shutil.which("powershell") or shutil.which("pwsh")
+        if not powershell: return {"engine":"Microsoft Defender","status":"unavailable","detail":"PowerShell not found; no malware verdict available."}
+        cmd=[powershell,"-NoProfile","-NonInteractive","-Command","Start-MpScan -ScanType QuickScan; Get-MpThreatDetection | Select-Object -First 20 ThreatName,Resources,InitialDetectionTime,ActionSuccess | ConvertTo-Json -Compress"]
+        try:
+            out=subprocess.run(cmd,capture_output=True,text=True,timeout=1800,check=False)
+            if out.returncode: return {"engine":"Microsoft Defender","status":"unavailable","detail":(out.stderr or "Defender scan failed")[:500]}
+            return {"engine":"Microsoft Defender","status":"completed","detections":json.loads(out.stdout) if out.stdout.strip() else [],"confirmed":True}
+        except Exception as e: return {"engine":"Microsoft Defender","status":"error","detail":str(e)[:300]}
+    clamscan=shutil.which("clamscan")
+    if not clamscan: return {"engine":"ClamAV","status":"unavailable","detail":"Install ClamAV (clamscan) to enable scanning. No malware verdict was produced."}
+    targets=[str(Path.home()),"/tmp"]
+    try:
+        out=subprocess.run([clamscan,"-r","--infected","--no-summary",*targets],capture_output=True,text=True,timeout=1800,check=False)
+        lines=[x[:500] for x in out.stdout.splitlines() if " FOUND" in x][:100]
+        if out.returncode not in (0,1): return {"engine":"ClamAV","status":"error","detail":out.stderr[:400]}
+        return {"engine":"ClamAV","status":"completed","detections":lines,"confirmed":True}
+    except Exception as e: return {"engine":"ClamAV","status":"error","detail":str(e)[:300]}
+def main():
+    p=argparse.ArgumentParser(description="NOVA local endpoint agent")
+    p.add_argument("--api",default=API_DEFAULT);p.add_argument("--pair-code");p.add_argument("--interval",type=int,default=15)
+    args=p.parse_args()
+    if args.pair_code: pair(args.api,args.pair_code);return
+    if not STATE.exists(): sys.exit("Not paired. Run with --pair-code from System Intelligence.")
+    cfg=json.loads(STATE.read_text());api=cfg.get("api",args.api);token=cfg["token"]
+    print("NOVA agent running. Ctrl+C to stop.")
+    while True:
+        try:
+            request(api,"/agent/heartbeat","POST",{"telemetry":telemetry()},token)
+            commands=request(api,"/agent/commands",token=token).get("commands",[])
+            for command in commands:
+                if command.get("kind")=="scan":
+                    result=scan()
+                    request(api,"/agent/scan-results","POST",{"scan_id":command["scan_id"],"result":result},token)
+        except urllib.error.HTTPError as e:
+            print("API error:",e.code,file=sys.stderr)
+        except Exception as e:
+            print("Agent warning:",str(e)[:200],file=sys.stderr)
+        time.sleep(max(5,min(args.interval,300)))
+if __name__=="__main__": main()
