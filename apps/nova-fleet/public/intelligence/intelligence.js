@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const $=id=>document.getElementById(id), api=async(path,options={})=>{const r=await fetch("https://api.novacode.win/api/v1"+path,{credentials:"include",cache:"no-store",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed ("+r.status+")");return d};
+const $=id=>document.getElementById(id), api=async(path,options={})=>{const r=await fetch("/api/v1"+path,{credentials:"include",cache:"no-store",...options,headers:{"Accept":"application/json",...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Request failed ("+r.status+")");return d};
 let devices=[],selected=null,timer=null;
 const msg=(s,k="")=>{$("notice").textContent=s;$("notice").className="notice "+k};
 const post=(p,b)=>api(p,{method:"POST",body:JSON.stringify(b||{})});
