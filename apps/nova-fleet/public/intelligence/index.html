@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d17"><title>System Intelligence · NOVA</title>
+<link rel="stylesheet" href="/intelligence/intelligence.css">
+<script src="/intelligence/intelligence.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/dashboard/">NOVA <span> / SYSTEM INTELLIGENCE</span></a><nav><a href="/dashboard/">Launchpad</a><span id="account">Checking session…</span></nav></header>
+<main class="shell">
+<section class="hero"><div><p class="eyebrow">LOCAL ENDPOINT SECURITY · FLEET TELEMETRY</p><h1>System Intelligence</h1><p>Observe paired computers, review risk signals, and request an antivirus scan from the local agent.</p></div><div class="actions"><label class="toggle"><input id="background" type="checkbox"><span class="switch"></span><span>Run in Background</span></label><button id="scan" class="primary">Scan System</button></div></section>
+<div id="notice" class="notice" role="status">Loading your security workspace…</div>
+<section class="metrics">
+<article><span>PAIRED DEVICES</span><strong id="device-count">—</strong><small id="device-state">No device selected</small></article>
+<article><span>MONITORING</span><strong id="monitor-state">OFF</strong><small>Local agent controls collection</small></article>
+<article><span>OPEN ALERTS</span><strong id="alert-count">—</strong><small>Confirmed detections separated from risk signals</small></article>
+<article><span>LAST SCAN</span><strong id="scan-state">—</strong><small id="scan-detail">No scan requested</small></article>
+</section>
+<section class="grid">
+<article class="panel"><div class="panel-head"><div><p class="eyebrow">ENDPOINTS</p><h2>Paired systems</h2></div><button id="pair" class="quiet">Pair a computer</button></div><div id="devices" class="list empty">No computers paired yet.</div><div id="pair-box" class="pair-box" hidden><p>Enter this one-time code in the local agent:</p><code id="pair-code"></code><small>Expires in 10 minutes. Treat it like a password.</small><button id="copy-code" class="quiet">Copy code</button><p class="fine">Install and run the NOVA local agent on the computer you want to monitor. A browser page cannot scan your computer directly.</p></div></article>
+<article class="panel"><div class="panel-head"><div><p class="eyebrow">RISK INTELLIGENCE</p><h2>Recent alerts</h2></div><button id="refresh" class="quiet">Refresh</button></div><div id="alerts" class="list empty">No alerts yet.</div></article>
+</section>
+<section class="panel"><div class="panel-head"><div><p class="eyebrow">ON-DEMAND ANALYSIS</p><h2>Scan history</h2></div><span class="fine">Scans run on the paired computer</span></div><div id="scans" class="list empty">No scans requested.</div></section>
+<section class="panel setup"><p class="eyebrow">LOCAL AGENT SETUP</p><h2>Connect a computer you control</h2><p>The agent runs locally and sends limited system metadata to NOVA. It does not upload file contents, browser history, command lines, or packet captures. Malware verdicts come only from the installed antivirus engine; behavioral and graph anomalies are labeled as review signals.</p><pre><code>python -m pip install psutil
+python nova_intelligence_agent.py --pair-code YOUR_CODE --api https://api.novacode.win</code></pre><p class="fine">Linux: install ClamAV for malware scanning. Windows: Microsoft Defender is used through PowerShell. Keep the agent running as a service or scheduled task for monitoring to continue after you close this dashboard.</p></section>
+</main><footer>NOVA · Private endpoint telemetry · <a href="/dashboard/">Back to Launchpad</a></footer>
+</body></html>

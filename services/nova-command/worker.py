@@ -88,7 +88,7 @@ def row_to_dict(row):
                 "scope_version", "assets_json", "excluded_assets_json", "scope_review_status",
                 "expires_at", "finding_id", "asset", "title", "severity", "summary", "status",
                 "source_type", "snapshot_id", "source_url", "candidate_assets_json", "review_status",
-                "task_id", "kind", "payload_json", "result_json", "entry_hash", "count")
+                "task_id", "kind", "payload_json", "result_json", "entry_hash", "count", "device_id", "token_hash", "name", "platform", "background_enabled", "last_seen", "pairing_hash", "alert_id", "scan_id", "engine", "result_json", "acknowledged_at", "created_at")
         return {key: row[key] for key in keys if _has_key(row, key)}
 
 
@@ -549,6 +549,14 @@ class Default(WorkerEntrypoint):
         method = request.method.upper()
         if path == "/health":
             return json_response({"ok": True, "service": "nova-command", "mode": "bounded-python-d1", "version": "1.0.0"})
+        if path == "/api/v1/intelligence/pair" and method == "POST":
+            return await self.intelligence_pair(request)
+        if path == "/api/v1/intelligence/agent/heartbeat" and method == "POST":
+            return await self.intelligence_heartbeat(request)
+        if path == "/api/v1/intelligence/agent/commands" and method == "GET":
+            return await self.intelligence_commands(request)
+        if path == "/api/v1/intelligence/agent/scan-results" and method == "POST":
+            return await self.intelligence_scan_results(request)
         if path == "/api/v1/auth/register" and method == "POST":
             return await self.auth_register(request)
         if path == "/api/v1/auth/login" and method == "POST":
@@ -640,6 +648,121 @@ class Default(WorkerEntrypoint):
         if path == "/api/v1/admin/overview" and method == "GET":
             return await self.admin_overview(user)
         return json_response({"error":"not_found"},404)
+
+    async def intelligence_device(self, request):
+        header = str(request.headers.get("authorization") or "")
+        token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+        if len(token) < 32: return None
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        row = await self.db_first("SELECT device_id,user_id,name,platform,background_enabled FROM intelligence_devices WHERE token_hash=? AND revoked_at IS NULL", digest)
+        return row
+
+    async def intelligence_pairing(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        code = secrets.token_urlsafe(9)
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        now = int(time.time())
+        await self.db_run("INSERT INTO intelligence_pairings(pairing_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",digest,user["user_id"],now+600,now_text())
+        return json_response({"code":code,"expires_in":600})
+
+    async def intelligence_pair(self, request):
+        data=await self.read_body(request); code=str(data.get("code","")).strip()
+        if not code or len(code)>80: return json_response({"error":"invalid_pairing_code"},400)
+        digest=hashlib.sha256(code.encode()).hexdigest(); now=int(time.time())
+        pairing=await self.db_first("DELETE FROM intelligence_pairings WHERE pairing_hash=? AND expires_at>? RETURNING user_id",digest,now)
+        if not pairing: return json_response({"error":"pairing_code_invalid_or_expired"},400)
+        device_id=str(uuid.uuid4()); token=secrets.token_urlsafe(40)
+        name=str(data.get("name","NOVA endpoint")).strip()[:120] or "NOVA endpoint"
+        platform_name=str(data.get("platform","unknown")).strip()[:160] or "unknown"
+        await self.db_run("INSERT INTO intelligence_devices(device_id,user_id,name,platform,token_hash,background_enabled,last_seen,created_at) VALUES(?,?,?,?,?,0,?,?)",
+                          device_id,pairing["user_id"],name,platform_name,hashlib.sha256(token.encode()).hexdigest(),now,now_text())
+        await self.audit(pairing["user_id"],"intelligence.device.paired",device_id,{"platform":platform_name})
+        return json_response({"device_id":device_id,"token":token},201)
+
+    async def intelligence_devices(self, uid):
+        rows=await self.db_all("SELECT device_id,name,platform,background_enabled,last_seen,created_at FROM intelligence_devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen DESC",uid)
+        return json_response({"devices":[{"deviceId":r["device_id"],"name":r["name"],"platform":r["platform"],"backgroundEnabled":bool(r["background_enabled"]),"lastSeen":int(r["last_seen"]),"createdAt":r["created_at"]} for r in rows]})
+
+    async def intelligence_background(self, request, user, device_id):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request)
+        if not isinstance(data.get("enabled"),bool): return json_response({"error":"enabled_boolean_required"},400)
+        device=await self.db_first("SELECT device_id FROM intelligence_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL",device_id,user["user_id"])
+        if not device: return json_response({"error":"device_not_found"},404)
+        await self.db_run("UPDATE intelligence_devices SET background_enabled=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL",int(data["enabled"]),user["user_id"],device_id)
+        return json_response({"ok":True,"enabled":data["enabled"]})
+
+    async def intelligence_heartbeat(self, request):
+        device=await self.intelligence_device(request)
+        if not device: return json_response({"error":"device_authentication_required"},401)
+        data=await self.read_body(request); telemetry=data.get("telemetry")
+        if not isinstance(telemetry,dict) or len(json.dumps(telemetry).encode())>20000: return json_response({"error":"invalid_telemetry"},400)
+        safe={k:telemetry.get(k) for k in ("platform","hostname","cpu_percent","memory_percent","process_count","sampled_at")}
+        for key in ("cpu_percent","memory_percent"):
+            try: safe[key]=max(0,min(100,float(safe.get(key,0))))
+            except Exception: safe[key]=0
+        try: safe["process_count"]=max(0,min(100000,int(safe.get("process_count",0))))
+        except Exception: safe["process_count"]=0
+        now=int(time.time())
+        previous=await self.db_first("SELECT payload_json FROM intelligence_telemetry WHERE device_id=?",device["device_id"])
+        await self.db_run("INSERT INTO intelligence_telemetry(device_id,payload_json,updated_at) VALUES(?,?,?) ON CONFLICT(device_id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at",device["device_id"],json.dumps(safe),now)
+        await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",now,device["device_id"])
+        if previous:
+            old=json_value(previous["payload_json"],{})
+            if float(safe["cpu_percent"])>95 and float(old.get("cpu_percent",0))<80:
+                aid=str(uuid.uuid4())
+                await self.db_run("INSERT INTO intelligence_alerts(alert_id,user_id,device_id,kind,severity,title,detail,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?)",aid,device["user_id"],device["device_id"],"behavioral_anomaly","medium","Unusually high CPU activity","CPU utilization rose above 95%. Review running applications; this is not a malware detection.",0,now_text())
+        return json_response({"ok":True,"backgroundEnabled":bool(device["background_enabled"])})
+
+    async def intelligence_commands(self, request):
+        device=await self.intelligence_device(request)
+        if not device: return json_response({"error":"device_authentication_required"},401)
+        await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",int(time.time()),device["device_id"])
+        rows=await self.db_all("SELECT scan_id FROM intelligence_scans WHERE device_id=? AND status='queued' ORDER BY created_at LIMIT 3",device["device_id"])
+        commands=[]
+        for row in rows:
+            await self.db_run("UPDATE intelligence_scans SET status='running',updated_at=? WHERE scan_id=? AND status='queued'",now_text(),row["scan_id"])
+            commands.append({"kind":"scan","scan_id":row["scan_id"]})
+        return json_response({"commands":commands})
+
+    async def intelligence_scan_results(self, request):
+        device=await self.intelligence_device(request)
+        if not device: return json_response({"error":"device_authentication_required"},401)
+        data=await self.read_body(request); scan_id=str(data.get("scan_id","")); result=data.get("result")
+        if not isinstance(result,dict) or len(json.dumps(result).encode())>20000: return json_response({"error":"invalid_scan_result"},400)
+        scan=await self.db_first("SELECT scan_id FROM intelligence_scans WHERE scan_id=? AND device_id=? AND user_id=?",scan_id,device["device_id"],device["user_id"])
+        if not scan: return json_response({"error":"scan_not_found"},404)
+        status=str(result.get("status","error"))
+        if status not in {"completed","unavailable","error"}: status="error"
+        engine=str(result.get("engine",""))[:80]
+        serialized=json.dumps(result)
+        await self.db_run("UPDATE intelligence_scans SET status=?,engine=?,result_json=?,updated_at=? WHERE scan_id=?",status,engine,serialized,now_text(),scan_id)
+        detections=result.get("detections",[])
+        if isinstance(detections,list):
+            for item in detections[:100]:
+                title=str(item if isinstance(item,str) else item.get("ThreatName","Threat reported by antivirus"))[:180]
+                aid=str(uuid.uuid4())
+                await self.db_run("INSERT INTO intelligence_alerts(alert_id,user_id,device_id,kind,severity,title,detail,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?)",aid,device["user_id"],device["device_id"],"antivirus_detection","high",title,"Reported by "+engine+" local scanner. Review the antivirus quarantine and event details.",1,now_text())
+        await self.audit(device["user_id"],"intelligence.scan.completed",scan_id,{"engine":engine,"status":status,"detection_count":len(detections) if isinstance(detections,list) else 0})
+        return json_response({"ok":True})
+
+    async def intelligence_scans(self, uid):
+        rows=await self.db_all("SELECT scan_id,device_id,status,engine,result_json,created_at,updated_at FROM intelligence_scans WHERE user_id=? ORDER BY created_at DESC LIMIT 50",uid)
+        return json_response({"scans":[{"scanId":r["scan_id"],"deviceId":r["device_id"],"status":r["status"],"engine":r["engine"],"result":json_value(r["result_json"],{}),"createdAt":r["created_at"],"updatedAt":r["updated_at"]} for r in rows]})
+
+    async def intelligence_queue_scan(self, request, user):
+        if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
+        data=await self.read_body(request); device_id=str(data.get("device_id",""))
+        device=await self.db_first("SELECT device_id FROM intelligence_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL",device_id,user["user_id"])
+        if not device: return json_response({"error":"device_not_found"},404)
+        scan_id=str(uuid.uuid4()); now=now_text()
+        await self.db_run("INSERT INTO intelligence_scans(scan_id,user_id,device_id,status,created_at,updated_at) VALUES(?,?,?,'queued',?,?)",scan_id,user["user_id"],device_id,now,now)
+        await self.audit(user["user_id"],"intelligence.scan.queued",scan_id,{"device_id":device_id})
+        return json_response({"scanId":scan_id,"status":"queued"},202)
+
+    async def intelligence_alerts(self, uid):
+        rows=await self.db_all("SELECT alert_id,device_id,kind,severity,title,detail,confirmed,created_at,acknowledged_at FROM intelligence_alerts WHERE user_id=? ORDER BY created_at DESC LIMIT 100",uid)
+        return json_response({"alerts":[{"alertId":r["alert_id"],"deviceId":r["device_id"],"kind":r["kind"],"severity":r["severity"],"title":r["title"],"detail":r["detail"],"confirmed":bool(r["confirmed"]),"createdAt":r["created_at"],"acknowledgedAt":r["acknowledged_at"]} for r in rows]})
 
     def workspace_view(self, row):
         return {"workspaceId":row["workspace_id"],"appId":row["app_id"],"name":row["name"],
