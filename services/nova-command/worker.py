@@ -88,7 +88,7 @@ def row_to_dict(row):
                 "scope_version", "assets_json", "excluded_assets_json", "scope_review_status",
                 "expires_at", "finding_id", "asset", "title", "severity", "summary", "status",
                 "source_type", "snapshot_id", "source_url", "candidate_assets_json", "review_status",
-                "task_id", "kind", "payload_json", "result_json", "entry_hash", "count")
+                "task_id", "kind", "payload_json", "result_json", "entry_hash", "count", "device_id", "token_hash", "name", "platform", "background_enabled", "last_seen", "pairing_hash", "alert_id", "scan_id", "engine", "result_json", "acknowledged_at", "created_at")
         return {key: row[key] for key in keys if _has_key(row, key)}
 
 
@@ -688,7 +688,9 @@ class Default(WorkerEntrypoint):
         if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
         data=await self.read_body(request)
         if not isinstance(data.get("enabled"),bool): return json_response({"error":"enabled_boolean_required"},400)
-        result=await self.db_run("UPDATE intelligence_devices SET background_enabled=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL",int(data["enabled"]),user["user_id"],device_id)
+        device=await self.db_first("SELECT device_id FROM intelligence_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL",device_id,user["user_id"])
+        if not device: return json_response({"error":"device_not_found"},404)
+        await self.db_run("UPDATE intelligence_devices SET background_enabled=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL",int(data["enabled"]),user["user_id"],device_id)
         return json_response({"ok":True,"enabled":data["enabled"]})
 
     async def intelligence_heartbeat(self, request):
