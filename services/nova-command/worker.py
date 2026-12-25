@@ -712,6 +712,10 @@ class Default(WorkerEntrypoint):
             if float(safe["cpu_percent"])>95 and float(old.get("cpu_percent",0))<80:
                 aid=str(uuid.uuid4())
                 await self.db_run("INSERT INTO intelligence_alerts(alert_id,user_id,device_id,kind,severity,title,detail,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?)",aid,device["user_id"],device["device_id"],"behavioral_anomaly","medium","Unusually high CPU activity","CPU utilization rose above 95%. Review running applications; this is not a malware detection.",0,now_text())
+            old_count=int(old.get("process_count",0) or 0); new_count=int(safe.get("process_count",0) or 0)
+            if old_count>=20 and new_count-old_count>=max(15,int(old_count*0.5)):
+                aid=str(uuid.uuid4())
+                await self.db_run("INSERT INTO intelligence_alerts(alert_id,user_id,device_id,kind,severity,title,detail,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?)",aid,device["user_id"],device["device_id"],"process_graph_anomaly","medium","Unusual process-count increase",f"Observed process count rose from {old_count} to {new_count}. This is a behavioral indicator only, not a malware detection.",0,now_text())
         return json_response({"ok":True,"backgroundEnabled":bool(device["background_enabled"])})
 
     async def intelligence_commands(self, request):
