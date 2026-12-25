@@ -669,9 +669,8 @@ class Default(WorkerEntrypoint):
         data=await self.read_body(request); code=str(data.get("code","")).strip()
         if not code or len(code)>80: return json_response({"error":"invalid_pairing_code"},400)
         digest=hashlib.sha256(code.encode()).hexdigest(); now=int(time.time())
-        pairing=await self.db_first("SELECT user_id FROM intelligence_pairings WHERE pairing_hash=? AND expires_at>?",digest,now)
+        pairing=await self.db_first("DELETE FROM intelligence_pairings WHERE pairing_hash=? AND expires_at>? RETURNING user_id",digest,now)
         if not pairing: return json_response({"error":"pairing_code_invalid_or_expired"},400)
-        await self.db_run("DELETE FROM intelligence_pairings WHERE pairing_hash=?",digest)
         device_id=str(uuid.uuid4()); token=secrets.token_urlsafe(40)
         name=str(data.get("name","NOVA endpoint")).strip()[:120] or "NOVA endpoint"
         platform_name=str(data.get("platform","unknown")).strip()[:160] or "unknown"
