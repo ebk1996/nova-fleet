@@ -34,6 +34,15 @@
   byId("product-title").textContent = `${appName} workspace`;
   byId("product-category").textContent = app.category || "NOVA WORKSPACE";
   byId("product-description").textContent = app.description || app.tagline || "A private workspace for your team.";
+  if (slug === "nova-fleet" && !byId("system-intelligence-link")) {
+    const link = document.createElement("a");
+    link.id = "system-intelligence-link";
+    link.href = "/intelligence/";
+    link.className = "primary";
+    link.textContent = "Open System Intelligence";
+    link.style.cssText = "display:inline-flex;margin-top:14px;padding:10px 16px;border-radius:7px;text-decoration:none;font-weight:700";
+    byId("product-description").insertAdjacentElement("afterend", link);
+  }
   byId("nova-cycle-panel").hidden = slug !== "nova-fleet" && slug !== "nova-code";
   let plans = null, billingReady = false;
   const PENDING = "nova-pending-plan";
