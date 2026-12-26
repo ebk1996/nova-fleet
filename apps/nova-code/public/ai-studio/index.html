@@ -14,7 +14,7 @@
 <div class="studio-shell">
 <header class="studio-topbar">
   <a class="brand" href="/"><span class="brand-mark">N</span><span><b>Syntax</b><small>NOVA DEVELOPMENT ENVIRONMENT</small></span></a>
-  <nav><a href="/">Overview</a><a class="active" href="/ai-studio/">AI Studio</a><a href="/dashboard/">Workspace</a><a href="https://fleet.novacode.win/dashboard/">NOVA Fleet</a></nav>
+  <nav><a href="/">Overview</a><a class="active" href="/ai-studio/">AI Studio</a><a href="/dashboard/">Workspace</a><a href="https://novacode.win/dashboard/">NOVA Dashboard</a></nav>
   <span class="local-pill"><i></i> LOCAL-FIRST</span>
 </header>
 <main>
@@ -56,7 +56,7 @@
   </section>
 </section>
 <section class="ide panel">
-  <div class="panel-head ide-heading"><div><div class="section-kicker">BROWSER IDE</div><h2>Code workspace</h2><p class="muted">Edit files, preview HTML/CSS/JavaScript, or send the current file to your local model.</p></div><div class="ide-actions"><button id="save-project" class="quiet">Save locally</button><button id="download-project" class="quiet">Download files</button><button id="run-preview" class="primary">Run preview ▶</button></div></div>
+  <div class="panel-head ide-heading"><div><div class="section-kicker">BROWSER IDE</div><h2>Code workspace</h2><p class="muted">Edit files, preview HTML/CSS/JavaScript, or send the current file to your local model.</p></div><div class="ide-actions"><button id="import-files" class="quiet">Import files</button><button id="import-folder" class="quiet">Import folder</button><input id="project-files" type="file" multiple hidden><input id="project-folder" type="file" webkitdirectory multiple hidden><button id="save-project" class="quiet">Save locally</button><button id="download-project" class="quiet">Download files</button><button id="run-preview" class="primary">Run preview ▶</button></div></div>
   <div class="ide-grid">
     <div class="editor-column">
       <div class="file-tabs"><button class="file-tab active" data-file="html">index.html</button><button class="file-tab" data-file="css">styles.css</button><button class="file-tab" data-file="js">app.js</button><span id="save-state">Local draft</span></div>
@@ -65,21 +65,34 @@
     </div>
     <div class="preview-column"><div class="preview-head"><b>LIVE PREVIEW</b><span>Isolated sandbox · network disabled</span></div><iframe id="preview" title="Code preview sandbox" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="<html><body style='font:14px system-ui;background:#101827;color:#94a3b8;padding:24px'>Run preview to see your project here.</body></html>"></iframe></div>
   </div>
-  <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Files are saved in this browser only.</span></div>
+  <section class="project-import panel"><div class="panel-head"><div><div class="section-kicker">PROJECT CONTEXT</div><h2>Imported project files</h2><p class="muted">Import source files or a directory to give your local model real project context. Files stay in this browser session and are sent only to your configured Ollama runtime when you ask for analysis.</p></div><div class="ide-actions"><button id="analyze-project" class="primary" disabled>Analyze project ↗</button><button id="clear-project" class="quiet">Clear</button></div></div><div id="project-import-status" class="muted" role="status">No project imported yet.</div><div id="project-file-list" class="project-file-list"></div></section>
+  <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Starter files save locally; imported files remain session-only for now.</span></div>
 </section>
+
+<section class="task-queue panel" aria-labelledby="task-queue-title">
+  <div class="panel-head"><div><div class="section-kicker">PAIRED DEVICE TASKS</div><h2 id="task-queue-title">Background engineering queue</h2><p class="muted">Send analysis tasks to a paired NOVA endpoint running your local Ollama models. Tasks do not execute shell commands or modify project files.</p></div><button id="refresh-tasks" class="quiet" type="button">Refresh queue</button></div>
+  <form id="task-form" class="task-form">
+    <label for="task-device">Paired endpoint</label><select id="task-device" required><option value="">Load paired devices…</option></select>
+    <label for="task-model">Local model</label><select id="task-model" required><option value="">Connect Ollama first</option></select>
+    <label for="task-prompt">Engineering task</label><textarea id="task-prompt" rows="4" maxlength="24000" placeholder="Describe an analysis task for your paired endpoint…" required></textarea>
+    <div class="chat-actions"><span id="task-status" role="status">Connect Ollama and pair a device to queue work.</span><button id="queue-task" class="primary" type="submit" disabled>Queue task ↗</button></div>
+  </form>
+  <div id="task-list" class="task-list" aria-live="polite"><p class="muted">Your recent tasks will appear here.</p></div>
+</section>
+
 <section class="getting-started panel">
-  <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama must be installed and running on each user's own computer. These commands allow this Syntax origin to connect to that local service.</p></div>
+  <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama and the NOVA agent run on the user's own Kali Linux machine. For NetHunter environments, start the agent in the foreground or under a supported process supervisor.</p></div>
   <div class="setup-grid">
-    <article><span>01</span><b>Open a terminal</b><p>Start Ollama with Syntax permitted as a browser origin.</p></article>
+    <article><span>01</span><b>Open Kali Linux</b><p>Start Ollama locally. Do not expose its port to the public internet.</p></article>
     <article><span>02</span><b>Install your models</b><p>Use the model tags below. Large models may need more RAM and disk space.</p></article>
     <article><span>03</span><b>Connect here</b><p>Return to this page and select Connect. The model list is read from your machine.</p></article>
   </div>
-  <div class="commands"><div><span>Windows PowerShell</span><code>$env:OLLAMA_ORIGINS="https://code.novacode.win"; ollama serve</code></div><div><span>macOS / Linux</span><code>OLLAMA_ORIGINS="https://code.novacode.win" ollama serve</code></div></div>
+  <div class="commands"><div><span>Kali Linux · Ollama service already running</span><code>curl -fsS http://127.0.0.1:11434/api/tags</code></div><div><span>Kali Linux · start Ollama manually</span><code>OLLAMA_ORIGINS="https://code.novacode.win" ollama serve</code></div></div>
   <div class="model-pulls"><b>Optional model downloads</b><code>ollama pull deepseek-english:latest</code><code>ollama pull hermes3:3b</code><code>ollama pull phi4-mini:latest</code><code>ollama pull llama3.2:3b</code></div>
-  <p class="fine">If Ollama is already running as a background service, restart it after setting OLLAMA_ORIGINS. Do not expose port 11434 publicly or forward it from your router. Local model availability and performance depend on each user's hardware.</p>
+  <p class="fine">If Ollama is already running as a background service, configure OLLAMA_ORIGINS in that service and restart it. Do not expose port 11434 publicly or forward it from your router. NetHunter chroots may not run systemd; the NOVA agent will support a foreground mode and an optional supervisor. Local model availability and performance depend on the host hardware.</p>
 </section>
 </main>
-<footer><span>SYNTAX · NOVA FLEET</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
+<footer><span>SYNTAX · NOVA</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
 </div>
 </body>
 </html>

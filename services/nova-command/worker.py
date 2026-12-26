@@ -557,6 +557,10 @@ class Default(WorkerEntrypoint):
             return await self.intelligence_commands(request)
         if path == "/api/v1/intelligence/agent/scan-results" and method == "POST":
             return await self.intelligence_scan_results(request)
+        if path == "/api/v1/engineering/agent/tasks" and method == "GET":
+            return await self.engineering_agent_claim(request)
+        if path == "/api/v1/engineering/agent/tasks/result" and method == "POST":
+            return await self.engineering_agent_result(request)
         if path == "/api/v1/auth/register" and method == "POST":
             return await self.auth_register(request)
         if path == "/api/v1/auth/login" and method == "POST":
@@ -584,6 +588,12 @@ class Default(WorkerEntrypoint):
             denied = await self.require_plan(uid, "pro")
             if denied: return denied
         # System Intelligence dashboard routes (authenticated user session).
+        if path == "/api/v1/engineering/tasks" and method == "GET":
+            return await self.engineering_task_list(uid)
+        if path == "/api/v1/engineering/tasks" and method == "POST":
+            return await self.engineering_task_create(request, user)
+        if path.startswith("/api/v1/engineering/tasks/") and method == "DELETE":
+            return await self.engineering_task_cancel(request, user, path.rsplit("/",1)[-1])
         if path == "/api/v1/intelligence/pairings" and method == "POST":
             return await self.intelligence_pairing(request, user)
         if path == "/api/v1/intelligence/devices" and method == "GET":
@@ -747,6 +757,80 @@ class Default(WorkerEntrypoint):
                 aid=str(uuid.uuid4())
                 await self.db_run("INSERT INTO intelligence_alerts(alert_id,user_id,device_id,kind,severity,title,detail,confirmed,created_at) VALUES(?,?,?,?,?,?,?,?,?)",aid,device["user_id"],device["device_id"],"process_graph_anomaly","medium","Unusual process-count increase",f"Observed process count rose from {old_count} to {new_count}. This is a behavioral indicator only, not a malware detection.",0,now_text())
         return json_response({"ok":True,"backgroundEnabled":bool(device["background_enabled"])})
+
+    async def engineering_agent_claim(self, request):
+        device = await self.intelligence_device(request)
+        if not device:
+            return json_response({"error":"device_authentication_required"},401)
+        now = int(time.time())
+        await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",now,device["device_id"])
+        await self.db_run("UPDATE engineering_tasks SET status='queued',device_id=NULL,lease_expires_at=NULL,updated_at=? WHERE device_id=? AND status='leased' AND lease_expires_at<?",now_text(),device["device_id"],now)
+        row = await self.db_first("SELECT task_id,model,prompt FROM engineering_tasks WHERE user_id=? AND target_device_id=? AND status='queued' ORDER BY created_at LIMIT 1",device["user_id"],device["device_id"])
+        if not row:
+            return json_response({"tasks":[]})
+        leased = await self.db_first("UPDATE engineering_tasks SET status='leased',device_id=?,lease_expires_at=?,attempts=attempts+1,updated_at=? WHERE task_id=? AND status='queued' RETURNING task_id,model,prompt,attempts",device["device_id"],now+1800,now_text(),row["task_id"])
+        if not leased:
+            return json_response({"tasks":[]})
+        await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),leased["task_id"],device["user_id"],"leased",device["device_id"],now_text())
+        return json_response({"tasks":[{"task_id":leased["task_id"],"model":leased["model"],"prompt":leased["prompt"],"attempt":int(leased["attempts"])}]})
+
+    async def engineering_agent_result(self, request):
+        device = await self.intelligence_device(request)
+        if not device:
+            return json_response({"error":"device_authentication_required"},401)
+        data = await self.read_body(request)
+        task_id = str(data.get("task_id",""))[:80]
+        status = str(data.get("status",""))
+        result = str(data.get("result",""))
+        error = str(data.get("error",""))
+        if not task_id or status not in {"completed","failed"} or len(result.encode())>200000 or len(error)>2000:
+            return json_response({"error":"invalid_task_result"},400)
+        task = await self.db_first("SELECT task_id FROM engineering_tasks WHERE task_id=? AND user_id=? AND device_id=? AND status='leased'",task_id,device["user_id"],device["device_id"])
+        if not task:
+            return json_response({"error":"task_not_found_or_lease_expired"},404)
+        now = now_text()
+        await self.db_run("UPDATE engineering_tasks SET status=?,result=?,error=?,lease_expires_at=NULL,updated_at=? WHERE task_id=? AND device_id=?",status,result,error,now,task_id,device["device_id"])
+        await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),task_id,device["user_id"],status,error[:500],now)
+        await self.audit(device["user_id"],"engineering.task."+status,task_id,{"device_id":device["device_id"]})
+        return json_response({"ok":True})
+
+    async def engineering_task_create(self, request, user):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        device_id = str(data.get("device_id",""))[:80]
+        model = str(data.get("model","")).strip()[:120]
+        prompt = str(data.get("prompt","")).strip()
+        if not device_id or not model or not prompt or len(prompt.encode())>24000:
+            return json_response({"error":"device_model_and_prompt_required"},400)
+        device = await self.db_first("SELECT device_id FROM intelligence_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL",device_id,user["user_id"])
+        if not device:
+            return json_response({"error":"device_not_found"},404)
+        count = await self.db_first("SELECT COUNT(*) AS count FROM engineering_tasks WHERE user_id=? AND status IN ('queued','leased')",user["user_id"])
+        if int(count["count"])>=20:
+            return json_response({"error":"active_task_limit_reached"},429)
+        task_id = str(uuid.uuid4()); now = now_text()
+        await self.db_run("INSERT INTO engineering_tasks(task_id,user_id,target_device_id,model,prompt,status,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?)",task_id,user["user_id"],device_id,model,prompt,now,now)
+        await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),task_id,user["user_id"],"queued",device_id,now)
+        await self.audit(user["user_id"],"engineering.task.queued",task_id,{"device_id":device_id,"model":model})
+        return json_response({"task":{"taskId":task_id,"status":"queued","model":model,"createdAt":now}},202)
+
+    async def engineering_task_list(self, uid):
+        rows = await self.db_all("SELECT task_id,model,prompt,status,result,error,attempts,created_at,updated_at FROM engineering_tasks WHERE user_id=? ORDER BY created_at DESC LIMIT 100",uid)
+        return json_response({"tasks":[{"taskId":r["task_id"],"model":r["model"],"prompt":r["prompt"],"status":r["status"],"result":r["result"],"error":r["error"],"attempts":int(r["attempts"]),"createdAt":r["created_at"],"updatedAt":r["updated_at"]} for r in rows]})
+
+    async def engineering_task_cancel(self, request, user, task_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        row = await self.db_first("SELECT task_id,status FROM engineering_tasks WHERE task_id=? AND user_id=?",task_id,user["user_id"])
+        if not row:
+            return json_response({"error":"task_not_found"},404)
+        if row["status"] not in {"queued","leased"}:
+            return json_response({"error":"task_not_cancellable"},409)
+        await self.db_run("UPDATE engineering_tasks SET status='cancelled',lease_expires_at=NULL,updated_at=? WHERE task_id=? AND user_id=?",now_text(),task_id,user["user_id"])
+        await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),task_id,user["user_id"],"cancelled","Cancelled by user",now_text())
+        await self.audit(user["user_id"],"engineering.task.cancelled",task_id,{})
+        return json_response({"ok":True,"status":"cancelled"})
 
     async def intelligence_commands(self, request):
         device=await self.intelligence_device(request)
