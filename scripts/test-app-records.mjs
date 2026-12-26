@@ -34,6 +34,14 @@ const studios = await readFile(new URL("packages/nova-dashboard/app-studios.js",
 for (const callback of ["onListRecords", "onCreateRecord", "onUpdateRecord", "onDeleteRecord"]) {
   assert.ok(dashboard.includes(callback), `Dashboard must expose ${callback} to app studios.`);
 }
+const foundryStudio = studios.match(/"nova-forge": \{([\s\S]*?)\n  \},\n  "nova-graph"/);
+assert.ok(foundryStudio, "Foundry must have a dedicated release governance workspace.");
+for (const capability of ["releases", "artifacts", "approvals", "onCreateRecord", "onUpdateRecord", "release_id", "digest", "approver"]) {
+  assert.ok(foundryStudio[1].includes(capability), \`Foundry studio must support \${capability}.\`);
+}
+assert.ok(foundryStudio[1].includes("no build, signature, scan, or deployment was verified"), "Foundry must distinguish release evidence from verified build/deployment actions.");
+assert.ok(worker.includes('"nova-forge": {"releases", "artifacts", "approvals"}'), "Foundry record types must remain registered.");
+
 const proofStudio = studios.match(/"nova-test": \{([\s\S]*?)\n  \},\n  "nova-events"/);
 assert.ok(proofStudio, "Proof must have a dedicated release-readiness studio.");
 for (const capability of ["test_plans", "test_runs", "defects", "onCreateRecord", "onUpdateRecord"]) {
