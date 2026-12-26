@@ -93,7 +93,7 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
 
-const cloudhavenStudio = studios.match(/"nova-cloud": \\{([\\s\\S]*?)\\n  \\},\\n  "nova-forge"/);
+const cloudhavenStudio = studios.match(/"nova-cloud": \{([\s\S]*?)\n  \},\n  "nova-forge"/);
 assert.ok(cloudhavenStudio, "Cloudhaven must have a dedicated cloud operations workspace.");
 for (const capability of ["assets", "maintenance", "renewals", "incidents", "onCreateRecord", "onUpdateRecord", "monthly_cost", "dependencies", "scheduled_for", "expires_on", "severity"]) {
   assert.ok(cloudhavenStudio[1].includes(capability), `Cloudhaven studio must support ${capability}.`);
