@@ -1,0 +1,57 @@
+name: Validate NOVA engineering workspace
+
+on:
+  pull_request:
+    paths:
+      - "apps/nova-code/public/ai-studio/**"
+      - "agents/nova-intelligence/**"
+      - "services/nova-command/worker.py"
+      - "services/nova-command/migrations/**"
+      - ".github/workflows/validate-engineering-workspace.yml"
+  push:
+    branches:
+      - main
+      - "feat/nova-engineering-workspace"
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile Python sources
+        run: |
+          python -m py_compile services/nova-command/worker.py
+          python -m py_compile agents/nova-intelligence/nova_intelligence_agent.py
+      - name: Check AI Studio JavaScript syntax
+        run: node --check apps/nova-code/public/ai-studio/studio.js
+      - name: Validate engineering task migration
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(":memory:")
+          db.execute("PRAGMA foreign_keys = ON")
+          db.executescript("""
+          CREATE TABLE users (user_id TEXT PRIMARY KEY);
+          CREATE TABLE intelligence_devices (
+            device_id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL REFERENCES users(user_id)
+          );
+          """)
+          migration = Path("services/nova-command/migrations/0006_engineering_tasks.sql").read_text()
+          db.executescript(migration)
+          tables = {
+            row[0] for row in db.execute(
+              "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+          }
+          assert {"engineering_tasks", "engineering_task_events"} <= tables
+          print("Engineering task migration SQL is valid.")
+          PY
