@@ -360,7 +360,7 @@
     try {
       const created = await engineeringRequest("/engineering/tasks", { method: "POST", body: JSON.stringify({ device_id, model, prompt }) });
       $("task-prompt").value = "";
-      $("task-status").textContent = "Task queued for " + target.name + " (" + device_id + "). Task ID: " + (created.taskId || created.task_id || "accepted");
+      $("task-status").textContent = "Task queued for " + target.name + " (" + device_id + "). Task ID: " + (created.task?.taskId || created.taskId || created.task_id || "accepted");
       await refreshTasks();
     } catch (error) { $("task-status").textContent = "Task submission failed: " + error.message; }
     finally { syncTaskModels(); }
