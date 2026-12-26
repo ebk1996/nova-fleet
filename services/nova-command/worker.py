@@ -49,7 +49,7 @@ APP_RECORD_TYPES = {
     "nova-fleet": {"services", "incidents", "changes"},
     "nova-code": {"work_items", "pull_requests", "decisions"},
     "nova-sweep": {"findings", "remediations", "exceptions"},
-    "nova-iq": {"sources", "decisions", "scenarios"},
+    "nova-iq": {"sources", "syntheses", "decisions", "scenarios"},
     "nova-graph": {"entities", "relationships", "lineage"},
     "nova-hub": {"requests", "announcements", "content"},
     "bidworld-nexus": {"opportunities", "bid_reviews", "outcomes"},

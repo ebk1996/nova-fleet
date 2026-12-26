@@ -76,6 +76,14 @@ for (const capability of ["opportunities", "bid_reviews", "outcomes", "onCreateR
 assert.ok(bidworldStudio[1].includes("does not transmit a bid"), "BidWorld must not imply portal submission.");
 assert.ok(bidworldStudio[1].includes("not procurement portal confirmations"), "BidWorld must distinguish recorded stages from external confirmation.");
 
+
+const prismStudio = studios.match(/"nova-iq": \{([\s\S]*?)\n  \},\n  "nova-vault"/);
+assert.ok(prismStudio, "Prism must have a dedicated evidence and decision workspace.");
+for (const capability of ["sources", "syntheses", "decisions", "scenarios", "onCreateRecord", "source_id", "confidence"]) {
+  assert.ok(prismStudio[1].includes(capability), `Prism must support ${capability}.`);
+}
+assert.ok(prismStudio[1].includes("does not independently verify source accuracy"), "Prism must distinguish entered evidence from verified research.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
