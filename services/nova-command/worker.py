@@ -39,7 +39,7 @@ APP_CATALOG = [
 APP_IDS = {item["id"] for item in APP_CATALOG}
 APP_RECORD_TYPES = {
     "nova-one": {"outcomes", "milestones", "blockers"},
-    "nova-cloud": {"assets", "renewals", "maintenance"},
+    "nova-cloud": {"assets", "renewals", "maintenance", "incidents"},
     "nova-flow": {"workflows", "executions", "exceptions"},
     "nova-vault": {"assets", "licenses", "renewals", "custody_reviews", "disposals"},
     "nova-identity": {"access_reviews", "access_requests", "exceptions"},

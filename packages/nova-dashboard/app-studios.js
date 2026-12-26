@@ -893,26 +893,157 @@ export const APP_STUDIOS = {
     }
   },
   "nova-cloud": {
-    kicker: "DOMAIN & CERTIFICATE EXPIRY TRACKER",
-    fields: [
-      { name: "domain", label: "Domain / Host", type: "text", placeholder: "app.example.com" },
-      { name: "expires_on", label: "Expiry Date", type: "date" }
-    ],
-    renderExtra(container, { entries }) {
-      const now = Date.now();
-      const soon = entries.filter((x) => {
-        if (!x.meta?.expires_on) return false;
-        const days = (new Date(x.meta.expires_on).getTime() - now) / 86400000;
-        return days <= 30;
-      });
+    kicker: "CLOUD RESOURCE INVENTORY · CHANGE CONTROL · INCIDENT OPERATIONS",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="cloudhaven-ops-title">
           <div class="studio-head">
-            <div><p class="eyebrow">CLOUDHAVEN RENEWAL RADAR</p><h3>Domains & Certs Within 30 Days</h3></div>
-            <span class="badge">${soon.length} expiring ≤30d</span>
+            <div><p class="eyebrow">CLOUDHAVEN · CLOUD OPERATIONS</p><h3 id="cloudhaven-ops-title">Infrastructure operations desk</h3></div>
+            <span class="badge">Persistent records</span>
           </div>
-          <p class="fine">Add an Expiry Date on items to automatically flag renewals due within 30 days.</p>
-        </div>`;
+          <p class="fine">Maintain a cloud service inventory, schedule maintenance, review renewal exposure, and coordinate incidents. Records are operator-maintained; no cloud provider is queried and no infrastructure changes are executed.</p>
+          <div class="studio-head"><h4>Service & resource inventory</h4><span class="badge" id="cloudhaven-asset-count">0</span></div>
+          <form id="cloudhaven-asset-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Service / resource name" aria-label="Service or resource name">
+            <select name="provider" aria-label="Cloud provider"><option>AWS</option><option>Google Cloud</option><option>Azure</option><option>Cloudflare</option><option>Other / private cloud</option></select>
+            <input name="environment" maxlength="80" placeholder="Environment (prod / staging)" aria-label="Environment">
+            <input name="owner" maxlength="120" placeholder="Service owner" aria-label="Service owner">
+            <input name="region" maxlength="100" placeholder="Region / location" aria-label="Region">
+            <input name="monthly_cost" type="number" min="0" step="0.01" placeholder="Monthly cost estimate" aria-label="Monthly cost estimate">
+            <input name="dependencies" maxlength="500" placeholder="Dependencies / upstream services" aria-label="Dependencies">
+            <button class="primary" type="submit">Register resource</button>
+          </form>
+          <div id="cloudhaven-asset-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Maintenance & change calendar</h4></div>
+          <form id="cloudhaven-maintenance-form" class="studio-inline-form">
+            <select name="asset_id" id="cloudhaven-maintenance-asset" required aria-label="Affected resource"><option value="">Select resource</option></select>
+            <input name="title" maxlength="160" required placeholder="Maintenance / change title" aria-label="Maintenance title">
+            <input name="scheduled_for" type="datetime-local" required aria-label="Scheduled date and time">
+            <input name="owner" maxlength="120" placeholder="Change owner" aria-label="Change owner">
+            <select name="risk" aria-label="Risk"><option>Low</option><option>Medium</option><option>High</option></select>
+            <button class="quiet" type="submit">Schedule maintenance</button>
+          </form>
+          <div id="cloudhaven-maintenance-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Renewal & commitment register</h4></div>
+          <form id="cloudhaven-renewal-form" class="studio-inline-form">
+            <select name="asset_id" id="cloudhaven-renewal-asset" required aria-label="Related resource"><option value="">Select resource</option></select>
+            <input name="title" maxlength="160" required placeholder="Contract / certificate / reservation" aria-label="Renewal title">
+            <input name="expires_on" type="date" required aria-label="Expiry date">
+            <input name="annual_cost" type="number" min="0" step="0.01" placeholder="Annual cost estimate" aria-label="Annual cost estimate">
+            <button class="quiet" type="submit">Add renewal</button>
+          </form>
+          <div id="cloudhaven-renewal-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Incident register</h4></div>
+          <form id="cloudhaven-incident-form" class="studio-inline-form">
+            <select name="asset_id" id="cloudhaven-incident-asset" aria-label="Affected resource"><option value="">Unassigned resource</option></select>
+            <input name="title" maxlength="160" required placeholder="Incident summary" aria-label="Incident summary">
+            <select name="severity" aria-label="Severity"><option>SEV-3</option><option>SEV-2</option><option>SEV-1</option><option>Informational</option></select>
+            <input name="owner" maxlength="120" placeholder="Incident lead" aria-label="Incident lead">
+            <textarea name="impact" maxlength="1200" rows="2" placeholder="Customer / service impact and current notes" aria-label="Incident impact"></textarea>
+            <button class="quiet" type="submit">Log incident</button>
+          </form>
+          <div id="cloudhaven-incident-list" class="studio-pills"></div>
+          <div id="cloudhaven-record-status" class="studio-output" aria-live="polite">Loading cloud operations records…</div>
+          <p class="fine">Cost fields are estimates entered by your team, not metered spend. Maintenance, incident, and renewal statuses are manual records; this workspace does not connect to cloud billing, monitoring, DNS, certificate authorities, or deployment APIs.</p>
+        </section>`;
+      const status = container.querySelector("#cloudhaven-record-status");
+      const assetHost = container.querySelector("#cloudhaven-asset-list");
+      const maintenanceHost = container.querySelector("#cloudhaven-maintenance-list");
+      const renewalHost = container.querySelector("#cloudhaven-renewal-list");
+      const incidentHost = container.querySelector("#cloudhaven-incident-list");
+      const count = container.querySelector("#cloudhaven-asset-count");
+      const selects = ["#cloudhaven-maintenance-asset", "#cloudhaven-renewal-asset", "#cloudhaven-incident-asset"].map((id) => container.querySelector(id));
+      let assets = [], maintenance = [], renewals = [], incidents = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading inventory, maintenance, renewals, and incidents…";
+        try {
+          [assets, maintenance, renewals, incidents] = await Promise.all([
+            onListRecords("assets"), onListRecords("maintenance"), onListRecords("renewals"), onListRecords("incidents")
+          ]);
+          count.textContent = String(assets.length);
+          assetHost.replaceChildren(); maintenanceHost.replaceChildren(); renewalHost.replaceChildren(); incidentHost.replaceChildren();
+          for (const select of selects) {
+            const prior = select.value;
+            const optional = select.id === "cloudhaven-incident-asset";
+            select.replaceChildren(node("option", optional ? "Unassigned resource" : "Select resource"));
+            select.options[0].value = "";
+            for (const asset of assets) { const option = node("option", asset.title); option.value = asset.id; select.append(option); }
+            if (assets.some((asset) => asset.id === prior)) select.value = prior;
+          }
+          for (const asset of assets) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", asset.title), node("p", `${asset.data?.provider || "Provider not set"} · ${asset.data?.environment || "Environment not set"} · ${asset.data?.region || "Region not set"} · Owner: ${asset.data?.owner || "Unassigned"} · Est. monthly: ${asset.data?.monthly_cost || "not entered"} · Dependencies: ${asset.data?.dependencies || "not mapped"} · ${asset.data?.lifecycle || "active"}`, "fine"));
+            if (asset.data?.lifecycle !== "retired") {
+              const retire = node("button", "Mark retired (manual)", "quiet studio-mini-btn"); retire.type = "button";
+              retire.addEventListener("click", async () => {
+                retire.disabled = true;
+                try { await onUpdateRecord(asset.id, asset.version, { data: { ...asset.data, lifecycle: "retired", retired_at: new Date().toISOString() } }); await refresh(); onNotify?.("Resource marked retired in the register; no cloud resource was changed.", "success"); }
+                catch (error) { onNotify?.(`Could not update resource: ${error.message}`, "error"); retire.disabled = false; }
+              });
+              card.append(retire);
+            }
+            assetHost.append(card);
+          }
+          if (!assets.length) assetHost.append(node("p", "No cloud resources registered yet.", "fine"));
+          for (const item of maintenance) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${assets.find((a) => a.id === item.data?.asset_id)?.title || "Resource not linked"} · ${item.data?.scheduled_for || "Schedule TBD"} · Owner: ${item.data?.owner || "Unassigned"} · Risk: ${item.data?.risk || "Unrated"} · Status: ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.status !== "complete") {
+              const done = node("button", "Mark complete (manual)", "quiet studio-mini-btn"); done.type = "button";
+              done.addEventListener("click", async () => { done.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "complete", completed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update maintenance: ${error.message}`, "error"); done.disabled = false; } });
+              card.append(done);
+            }
+            maintenanceHost.append(card);
+          }
+          if (!maintenance.length) maintenanceHost.append(node("p", "No maintenance or change windows scheduled.", "fine"));
+          const today = new Date(); today.setHours(0,0,0,0);
+          for (const item of renewals) {
+            const expiry = item.data?.expires_on ? new Date(`${item.data.expires_on}T00:00:00`) : null;
+            const days = expiry ? Math.ceil((expiry.getTime() - today.getTime()) / 86400000) : null;
+            const timing = days === null ? "Date not set" : days < 0 ? `Expired ${Math.abs(days)} days ago` : days === 0 ? "Due today" : `Due in ${days} days`;
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${assets.find((a) => a.id === item.data?.asset_id)?.title || "Resource not linked"} · ${item.data?.expires_on || "No expiry"} · ${timing} · Est. annual cost: ${item.data?.annual_cost || "not entered"} · Status: ${item.data?.status || "review"}`, "fine"));
+            if (item.data?.status !== "renewed" && item.data?.status !== "closed") {
+              const reviewed = node("button", "Mark reviewed", "quiet studio-mini-btn"); reviewed.type = "button";
+              reviewed.addEventListener("click", async () => { reviewed.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "reviewed", reviewed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update renewal: ${error.message}`, "error"); reviewed.disabled = false; } });
+              card.append(reviewed);
+            }
+            renewalHost.append(card);
+          }
+          if (!renewals.length) renewalHost.append(node("p", "No renewals or commitments tracked.", "fine"));
+          for (const item of incidents) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.severity || "Unrated"} · ${assets.find((a) => a.id === item.data?.asset_id)?.title || "Unassigned"} · Lead: ${item.data?.owner || "Unassigned"} · Status: ${item.data?.status || "open"} · ${item.data?.impact || "No impact notes"}`, "fine"));
+            if (item.data?.status !== "resolved") {
+              const resolve = node("button", "Mark resolved (manual)", "quiet studio-mini-btn"); resolve.type = "button";
+              resolve.addEventListener("click", async () => { resolve.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "resolved", resolved_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update incident: ${error.message}`, "error"); resolve.disabled = false; } });
+              card.append(resolve);
+            }
+            incidentHost.append(card);
+          }
+          if (!incidents.length) incidentHost.append(node("p", "No incidents logged.", "fine"));
+          status.textContent = "Records loaded. All inventory, costs, maintenance, and incident states are operator-entered; no provider APIs or infrastructure actions were used.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Cloudhaven records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Cloudhaven record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#cloudhaven-asset-form", "assets", (v) => ({ title: String(v.get("title") || "").trim(), data: { provider: String(v.get("provider") || ""), environment: String(v.get("environment") || "").trim(), owner: String(v.get("owner") || "").trim(), region: String(v.get("region") || "").trim(), monthly_cost: String(v.get("monthly_cost") || ""), dependencies: String(v.get("dependencies") || "").trim(), lifecycle: "active" } }));
+      bindCreate("#cloudhaven-maintenance-form", "maintenance", (v) => ({ title: String(v.get("title") || "").trim(), data: { asset_id: String(v.get("asset_id") || ""), scheduled_for: String(v.get("scheduled_for") || ""), owner: String(v.get("owner") || "").trim(), risk: String(v.get("risk") || "Low"), status: "planned" } }));
+      bindCreate("#cloudhaven-renewal-form", "renewals", (v) => ({ title: String(v.get("title") || "").trim(), data: { asset_id: String(v.get("asset_id") || ""), expires_on: String(v.get("expires_on") || ""), annual_cost: String(v.get("annual_cost") || ""), status: "review" } }));
+      bindCreate("#cloudhaven-incident-form", "incidents", (v) => ({ title: String(v.get("title") || "").trim(), data: { asset_id: String(v.get("asset_id") || ""), severity: String(v.get("severity") || "SEV-3"), owner: String(v.get("owner") || "").trim(), impact: String(v.get("impact") || "").trim(), status: "open", source: "operator_entered" } }));
+      refresh();
     }
   },
   "nova-forge": {
