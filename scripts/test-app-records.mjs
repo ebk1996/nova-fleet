@@ -92,6 +92,15 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 }
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
+
+const obsidianStudio = studios.match(/"nova-vault": \\{([\\s\\S]*?)\\n  \\},\\n  "nova-one"/);
+assert.ok(obsidianStudio, "Obsidian must have a dedicated asset governance workspace.");
+for (const capability of ["assets", "custody_reviews", "disposals", "onCreateRecord", "onUpdateRecord", "operator_attestation", "execution_status: \"not_executed\""]) {
+  assert.ok(obsidianStudio[1].includes(capability), `Obsidian must support ${capability}.`);
+}
+assert.ok(obsidianStudio[1].includes("Never enter passwords"), "Obsidian must warn against storing credentials.");
+assert.ok(obsidianStudio[1].includes("no device, account, or storage actions were executed"), "Obsidian must not imply device-management or deletion actions.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
