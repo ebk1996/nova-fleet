@@ -298,8 +298,8 @@ router.get("/billing/plans", (_req, res) => {
   const billingEnabled = env("NOVA_BILLING_ENABLED") === "true";
   return res.json({ currency: "USD", interval: "month", plans: [
     { id: "default", name: "Default", monthlyPrice: Number(env("NOVA_DEFAULT_MONTHLY_PRICE_USD") || 0), available: true },
-    { id: "basic", name: "Basic", monthlyPrice: Number(env("NOVA_BASIC_MONTHLY_PRICE_USD") || 10), available: billingEnabled && configured("STRIPE_NOVA_BASIC_PRICE_ID") },
-    { id: "pro", name: "Pro", monthlyPrice: Number(env("NOVA_PRO_MONTHLY_PRICE_USD") || 30), available: billingEnabled && (configured("STRIPE_NOVA_PRO_PRICE_ID") || configured("STRIPE_NOVASWEEP_PRICE_ID")) },
+    { id: "basic", name: "Basic", monthlyPrice: Number(env("NOVA_BASIC_MONTHLY_PRICE_USD") || 3), available: billingEnabled && configured("STRIPE_NOVA_BASIC_PRICE_ID") },
+    { id: "pro", name: "Pro", monthlyPrice: Number(env("NOVA_PRO_MONTHLY_PRICE_USD") || 6), available: billingEnabled && (configured("STRIPE_NOVA_PRO_PRICE_ID") || configured("STRIPE_NOVASWEEP_PRICE_ID")) },
   ] });
 });
 
