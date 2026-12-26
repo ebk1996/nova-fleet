@@ -99,7 +99,7 @@ for (const capability of ["access_requests", "access_reviews", "exceptions", "on
   assert.ok(personaStudio[1].includes(capability), \`Persona studio must support \${capability}.\`);
 }
 assert.ok(personaStudio[1].includes("no accounts or permissions were provisioned or changed"), "Persona must distinguish attestations from live identity-provider actions.");
-assert.ok(personaStudio[1].includes("Never passwords"), "Persona must warn against storing credentials.");
+assert.ok(personaStudio[1].includes("never passwords"), "Persona must warn against storing credentials.");
 assert.ok(worker.includes('"nova-identity": {"access_reviews", "access_requests", "exceptions"}'), "Persona identity record types must remain registered.");
 
 const orbitStudio = studios.match(/"nova-one": \{([\s\S]*?)\n  \},\n  "nova-code"/);
