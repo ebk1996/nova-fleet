@@ -96,7 +96,7 @@ assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"
 const personaStudio = studios.match(/"nova-identity": \{([\s\S]*?)\n  \},\n  "bidworld-nexus"/);
 assert.ok(personaStudio, "Persona must have a dedicated identity governance workspace.");
 for (const capability of ["access_requests", "access_reviews", "exceptions", "onCreateRecord", "onUpdateRecord", "requested_role", "reviewer", "compensating controls", "expires_on"]) {
-  assert.ok(personaStudio[1].includes(capability), \`Persona studio must support \${capability}.\`);
+  assert.ok(personaStudio[1].includes(capability), `Persona studio must support ${capability}.`);
 }
 assert.ok(personaStudio[1].includes("no accounts or permissions were provisioned or changed"), "Persona must distinguish attestations from live identity-provider actions.");
 assert.ok(personaStudio[1].includes("never passwords"), "Persona must warn against storing credentials.");
