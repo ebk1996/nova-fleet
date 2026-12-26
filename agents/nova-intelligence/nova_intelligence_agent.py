@@ -28,11 +28,15 @@ def pair(api, code):
     print("Paired device:",result["device_id"])
 def telemetry():
     if psutil is None: raise RuntimeError("Install psutil first: python -m pip install psutil")
-    processes=[]
-    for p in psutil.process_iter(["pid","name","username","status"]):
-        try: processes.append({"pid":p.info["pid"],"name":(p.info["name"] or "")[:100],"status":p.info["status"]})
-        except (psutil.NoSuchProcess,psutil.AccessDenied): pass
-    return {"platform":platform.system(),"hostname":platform.node()[:120],"cpu_percent":psutil.cpu_percent(interval=0.2),"memory_percent":psutil.virtual_memory().percent,"process_count":len(processes),"processes":processes[:500],"sampled_at":int(time.time())}
+    return {
+        "platform": platform.system(),
+        "hostname": platform.node()[:120],
+        "cpu_percent": psutil.cpu_percent(interval=0.2),
+        "memory_percent": psutil.virtual_memory().percent,
+        "process_count": len(psutil.pids()),
+        "sampled_at": int(time.time())
+    }
+
 def scan():
     if platform.system()=="Windows":
         powershell=shutil.which("powershell") or shutil.which("pwsh")
@@ -71,7 +75,7 @@ def main():
                     result=scan()
                     request(api,"/agent/scan-results","POST",{"scan_id":command["scan_id"],"result":result},token)
         except urllib.error.HTTPError as e:
-            print("API error:",e.code,file=sys.stderr)
+            print("API error:",e.code,e.read().decode("utf-8","replace")[:500],file=sys.stderr)
         except Exception as e:
             print("Agent warning:",str(e)[:200],file=sys.stderr)
         time.sleep(max(5,min(args.interval,300)))
