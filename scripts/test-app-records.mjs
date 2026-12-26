@@ -25,7 +25,7 @@ for (const token of [
 ]) assert.ok(worker.includes(token), `Missing API safety or behavior marker: ${token}`);
 
 const readBodyStart = worker.indexOf("    async def read_body(self, request):");
-const readBodyEnd = worker.indexOf("\\n    def origin_allowed", readBodyStart);
+const readBodyEnd = worker.indexOf("\n    def origin_allowed", readBodyStart);
 assert.ok(readBodyStart >= 0 && readBodyEnd > readBodyStart, "Worker must define a bounded request body parser.");
 const readBodySource = worker.slice(readBodyStart, readBodyEnd);
 assert.ok(readBodySource.includes("await request.text()"), "Request parsing must inspect the actual body, not only Content-Length.");
