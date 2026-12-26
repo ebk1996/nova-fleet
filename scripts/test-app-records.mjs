@@ -67,6 +67,15 @@ for (const capability of ["events", "run_of_show", "vendors", "changes", "onCrea
 }
 assert.ok(gatherStudio[1].includes("Completion reflects manual operator updates"), "Gather must not imply automatic event verification.");
 
+
+const bidworldStudio = studios.match(/"bidworld-nexus": \{([\s\S]*?)\n  \},\n  "nova-iq"/);
+assert.ok(bidworldStudio, "BidWorld must have a dedicated opportunity pipeline.");
+for (const capability of ["opportunities", "bid_reviews", "outcomes", "onCreateRecord", "onUpdateRecord", "estimated_value", "decision", "actual_value"]) {
+  assert.ok(bidworldStudio[1].includes(capability), `BidWorld must support ${capability}.`);
+}
+assert.ok(bidworldStudio[1].includes("does not transmit a bid"), "BidWorld must not imply portal submission.");
+assert.ok(bidworldStudio[1].includes("not procurement portal confirmations"), "BidWorld must distinguish recorded stages from external confirmation.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
