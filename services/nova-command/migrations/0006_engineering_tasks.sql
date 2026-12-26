@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS engineering_tasks (
   task_id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  target_device_id TEXT NOT NULL REFERENCES intelligence_devices(device_id) ON DELETE CASCADE,
   device_id TEXT REFERENCES intelligence_devices(device_id) ON DELETE SET NULL,
   model TEXT NOT NULL,
   prompt TEXT NOT NULL,
