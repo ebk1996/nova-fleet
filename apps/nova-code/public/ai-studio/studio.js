@@ -347,7 +347,6 @@
   });
   $("refresh-tasks").addEventListener("click", async () => { await loadTaskDevices(); await refreshTasks(); });
   $("model-select").addEventListener("change", syncTaskModels);
-  const originalRenderModels = renderModels;
   // refresh task model choices after a runtime connection updates installedModels
   const taskModelObserver = new MutationObserver(syncTaskModels);
   taskModelObserver.observe($("model-select"), { childList: true });
