@@ -712,7 +712,7 @@ class Default(WorkerEntrypoint):
         if not isinstance(data.get("enabled"),bool): return json_response({"error":"enabled_boolean_required"},400)
         device=await self.db_first("SELECT device_id FROM intelligence_devices WHERE device_id=? AND user_id=? AND revoked_at IS NULL",device_id,user["user_id"])
         if not device: return json_response({"error":"device_not_found"},404)
-        await self.db_run("UPDATE intelligence_devices SET background_enabled=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL",int(data["enabled"]),user["user_id"],device_id)
+        await self.db_run("UPDATE intelligence_devices SET background_enabled=? WHERE device_id=? AND user_id=? AND revoked_at IS NULL",int(data["enabled"]),device_id,user["user_id"])
         return json_response({"ok":True,"enabled":data["enabled"]})
 
     async def intelligence_heartbeat(self, request):
