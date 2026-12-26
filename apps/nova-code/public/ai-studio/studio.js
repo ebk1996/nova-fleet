@@ -235,6 +235,7 @@
   async function importProjectFiles(fileList) {
     const selected = [...(fileList || [])];
     if (!selected.length) return;
+    if (selected.length > 500) { $("project-import-status").textContent = "Select 500 files or fewer per import."; return; }
     let total = [...importedProject.values()].reduce((sum, item) => sum + item.size, 0);
     let added = 0, skipped = 0;
     for (const file of selected) {
