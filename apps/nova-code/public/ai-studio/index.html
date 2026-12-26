@@ -68,7 +68,18 @@
   <section class="project-import panel"><div class="panel-head"><div><div class="section-kicker">PROJECT CONTEXT</div><h2>Imported project files</h2><p class="muted">Import source files or a directory to give your local model real project context. Files stay in this browser session and are sent only to your configured Ollama runtime when you ask for analysis.</p></div><div class="ide-actions"><button id="analyze-project" class="primary" disabled>Analyze project ↗</button><button id="clear-project" class="quiet">Clear</button></div></div><div id="project-import-status" class="muted" role="status">No project imported yet.</div><div id="project-file-list" class="project-file-list"></div></section>
   <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Starter files save locally; imported files remain session-only for now.</span></div>
 </section>
-<section class="getting-started panel">
+
+<section class="task-queue panel" aria-labelledby="task-queue-title">
+  <div class="panel-head"><div><div class="section-kicker">PAIRED DEVICE TASKS</div><h2 id="task-queue-title">Background engineering queue</h2><p class="muted">Send analysis tasks to a paired NOVA endpoint running your local Ollama models. Tasks do not execute shell commands or modify project files.</p></div><button id="refresh-tasks" class="quiet" type="button">Refresh queue</button></div>
+  <form id="task-form" class="task-form">
+    <label for="task-device">Paired endpoint</label><select id="task-device" required><option value="">Load paired devices…</option></select>
+    <label for="task-model">Local model</label><select id="task-model" required><option value="">Connect Ollama first</option></select>
+    <label for="task-prompt">Engineering task</label><textarea id="task-prompt" rows="4" maxlength="24000" placeholder="Describe an analysis task for your paired endpoint…" required></textarea>
+    <div class="chat-actions"><span id="task-status" role="status">Connect Ollama and pair a device to queue work.</span><button id="queue-task" class="primary" type="submit" disabled>Queue task ↗</button></div>
+  </form>
+  <div id="task-list" class="task-list" aria-live="polite"><p class="muted">Your recent tasks will appear here.</p></div>
+</section>
+\n<section class="getting-started panel">
   <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama and the NOVA agent run on the user's own Kali Linux machine. For NetHunter environments, start the agent in the foreground or under a supported process supervisor.</p></div>
   <div class="setup-grid">
     <article><span>01</span><b>Open Kali Linux</b><p>Start Ollama locally. Do not expose its port to the public internet.</p></article>
