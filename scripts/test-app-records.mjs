@@ -84,6 +84,14 @@ for (const capability of ["sources", "syntheses", "decisions", "scenarios", "onC
 }
 assert.ok(prismStudio[1].includes("does not independently verify source accuracy"), "Prism must distinguish entered evidence from verified research.");
 
+
+const ledgerStudio = studios.match(/"nova-book": \{([\s\S]*?)\n  \},\n  "nova-hub"/);
+assert.ok(ledgerStudio, "Ledger must have a dedicated finance operations workspace.");
+for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRecord", "onUpdateRecord", "payment_verified: false", "externally_verified: false"]) {
+  assert.ok(ledgerStudio[1].includes(capability), `Ledger studio must support ${capability}.`);
+}
+assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
