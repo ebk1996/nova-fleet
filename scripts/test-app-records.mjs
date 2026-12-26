@@ -24,6 +24,15 @@ for (const token of [
   "WHERE record_id=? AND user_id=? AND app_id=?"
 ]) assert.ok(worker.includes(token), `Missing API safety or behavior marker: ${token}`);
 
+const readBodyStart = worker.indexOf("    async def read_body(self, request):");
+const readBodyEnd = worker.indexOf("\\n    def origin_allowed", readBodyStart);
+assert.ok(readBodyStart >= 0 && readBodyEnd > readBodyStart, "Worker must define a bounded request body parser.");
+const readBodySource = worker.slice(readBodyStart, readBodyEnd);
+assert.ok(readBodySource.includes("await request.text()"), "Request parsing must inspect the actual body, not only Content-Length.");
+assert.ok(readBodySource.includes("len(raw_body.encode(\"utf-8\")) > 65536"), "Request parsing must enforce the byte limit for chunked or undeclared-length bodies.");
+assert.ok(readBodySource.includes("json.loads(raw_body)"), "Request parsing must parse only after checking the raw body size.");
+assert.ok(!readBodySource.includes("await request.json()"), "Unbounded JSON parsing must not happen before the body-size check.");
+
 assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS app_records"));
 assert.ok(migration.includes("REFERENCES users(user_id) ON DELETE CASCADE"));
 assert.ok(migration.includes("app_records_owner_app_type_updated"));
