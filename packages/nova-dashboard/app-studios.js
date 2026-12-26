@@ -66,7 +66,7 @@ export const APP_STUDIOS = {
         save.textContent = "Save diagnostic record";
         display.append(save);
         out.replaceChildren(display);
-        out.className = outcome === "request_completed_response_opaque" ? "studio-output ok" : "studio-output err";
+        out.className = outcome === "request_completed_response_opaque" ? "studio-output" : "studio-output err";
         save.addEventListener("click", async () => {
           await onAddEntry({
             area: entries[0]?.area || "Portfolio Checks",
