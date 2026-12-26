@@ -13,6 +13,13 @@
   <script src="/assets/nova-ui-config.js"></script>
   <script src="/assets/nova-dashboard.js" defer></script>
   <link rel="stylesheet" href="/app-studios.css">
+
+  <style>
+    .side-nav .nova-ai-studio-link{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid #24465a;border-radius:10px;background:linear-gradient(110deg,rgba(34,211,238,.13),rgba(74,222,128,.08));color:#b9f5f4;padding:9px 10px;font:inherit;font-size:13px;font-weight:750;text-decoration:none;margin-top:8px}
+    .side-nav .nova-ai-studio-link:hover{border-color:#22d3ee;background:rgba(34,211,238,.18);color:#fff}
+    .nova-ai-studio-link .studio-mark{color:#4ade80}
+    @media(max-width:520px){.topbar nav .nova-ai-studio-top{display:none}}
+  </style>
 </head>
 <body data-layout="editorial">
   <div class="app-shell">
@@ -47,7 +54,7 @@
       <p id="membership-renewal" class="fine"></p>
     </section>
     <section id="notice" class="notice" role="status" aria-live="polite">Connecting to the NOVA platform…</section>
-    <section class="panel site-dashboard-workflow"><p class="site-workflow-kicker">Workflow automation · A PRACTICAL WORKFLOW</p><h2>Turn repeat work into a clear flow</h2><p>Design connected workflows, coordinate handoffs and make repeatable processes easier to manage.</p><div class="site-workflow-steps"><article><span>01</span><strong>Choose a starting signal</strong></article><article><span>02</span><strong>Connect handoffs and decisions</strong></article><article><span>03</span><strong>Review the outcome</strong></article></div></section>
+    <section class="panel site-dashboard-workflow"><p class="site-workflow-kicker">Workflow automation · A PRACTICAL WORKFLOW</p><h2>Automate a repeatable business process with control</h2><p>Design connected workflows, coordinate handoffs and make repeatable processes easier to manage.</p><div class="site-workflow-steps"><article><span>01</span><strong>Define the trigger, inputs and approval rules</strong></article><article><span>02</span><strong>Route work with retries and exception handling</strong></article><article><span>03</span><strong>Review execution history and time saved</strong></article></div></section>
     <section id="auth-panel" class="panel auth-panel" hidden>
       <div class="auth-copy"><p class="eyebrow">YOUR NOVA ACCOUNT</p><h2 id="auth-title">Sign in to continue</h2><p>One NOVA account opens your private workspace in every product.</p><ul id="auth-benefits"></ul></div>
       <form id="auth-form" class="form">
@@ -171,6 +178,36 @@
     </div>
   </div>
   <script src="/assets/nova-app-studios.js" defer></script>
+
+  <script>
+    (() => {
+      if (window.NOVA_APP?.slug !== "nova-code") return;
+      const sidebar = document.querySelector(".side-nav");
+      if (sidebar && !sidebar.querySelector("[data-nova-ai-studio]")) {
+        const link = document.createElement("a");
+        link.href = "/ai-studio/";
+        link.className = "nova-ai-studio-link";
+        link.dataset.novaAiStudio = "true";
+        const mark = document.createElement("span");
+        mark.className = "studio-mark";
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = "✳";
+        const label = document.createElement("span");
+        label.textContent = "AI Studio";
+        link.append(mark, label);
+        sidebar.append(link);
+      }
+      const topnav = document.querySelector(".topbar nav");
+      if (topnav && !topnav.querySelector("[data-nova-ai-studio-top]")) {
+        const link = document.createElement("a");
+        link.href = "/ai-studio/";
+        link.className = "nova-ai-studio-top";
+        link.dataset.novaAiStudioTop = "true";
+        link.textContent = "AI Studio ↗";
+        topnav.insertBefore(link, topnav.querySelector('a[href="/docs/"]'));
+      }
+    })();
+  </script>
 <dialog class="nova-contact" id="nova-contact-dialog" aria-labelledby="nova-contact-title">
   <form class="nova-contact-card" id="nova-contact-form">
     <div class="nova-contact-head"><div><p class="nova-contact-kicker">NOVA · CONTACT</p><h2 id="nova-contact-title">Let’s talk.</h2><p>Send a note to the NOVA team. We’ll reply to the email you provide.</p></div><button class="nova-contact-close" type="button" data-contact-close aria-label="Close contact form">×</button></div>

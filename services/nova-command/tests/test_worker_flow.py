@@ -1,6 +1,7 @@
 import asyncio
 import json
 import unittest
+import time
 
 from tests.fakes import Request, build, signed_event
 
@@ -75,6 +76,78 @@ class PaymentFlow(unittest.TestCase):
             "scope_version": "1", "expires_at": "2099-01-01T00:00:00Z", "assets": ["app.example.com"],
             "authorization_confirmed": True})
         self.assertEqual(status, 201, payload)
+
+
+    def test_duplicate_webhook_is_claimed_once(self):
+        self.call("POST", "/billing/checkout", {"plan": "basic"})
+        subscription = self.stripe.pay()
+        self.assertEqual(self.webhook("customer.subscription.created", subscription, event_id="evt_duplicate"), 200)
+        before = sum(1 for call in self.stripe.calls if call[1].startswith("/subscriptions/"))
+        self.assertEqual(self.webhook("customer.subscription.created", subscription, event_id="evt_duplicate"), 200)
+        after = sum(1 for call in self.stripe.calls if call[1].startswith("/subscriptions/"))
+        self.assertEqual(after, before)
+
+    def test_stale_processing_webhook_claim_can_be_retried(self):
+        self.call("POST", "/billing/checkout", {"plan": "basic"})
+        subscription = self.stripe.pay()
+        self.assertEqual(self.webhook("customer.subscription.created", subscription, event_id="evt_stale"), 200)
+        asyncio.run(self.api.db_run(
+            "UPDATE billing_webhook_events SET status='processing',updated_at=? WHERE event_id=?",
+            "2000-01-01T00:00:00Z", "evt_stale",
+        ))
+        self.assertEqual(self.webhook("customer.subscription.created", subscription, event_id="evt_stale"), 200)
+        row = asyncio.run(self.api.db_first(
+            "SELECT status FROM billing_webhook_events WHERE event_id=?", "evt_stale"
+        ))
+        self.assertEqual(row["status"], "processed")
+
+
+    def test_payment_failure_blocks_access_and_recovery_restores_it(self):
+        self.call("POST", "/billing/checkout", {"plan": "basic"})
+        subscription = self.stripe.pay()
+        base_created = int(time.time())
+
+        self.assertEqual(
+            self.webhook(
+                "customer.subscription.created",
+                subscription,
+                event_id="evt_payment_recovery_initial",
+                created=base_created,
+            ),
+            200,
+        )
+        self.assertEqual(self.call("GET", "/backups/versions")[0], 200)
+
+        for offset, failed_status in enumerate(("past_due", "unpaid"), start=1):
+            subscription["status"] = failed_status
+            self.assertEqual(
+                self.webhook(
+                    "customer.subscription.updated",
+                    subscription,
+                    event_id=f"evt_payment_failure_{failed_status}",
+                    created=base_created + offset,
+                ),
+                200,
+            )
+            _, entitlements, _ = self.call("GET", "/entitlements/me")
+            self.assertEqual(entitlements["plan"], "free")
+            self.assertTrue(entitlements["payment_overdue"])
+            self.assertEqual(self.call("GET", "/backups/versions")[0], 403)
+
+        subscription["status"] = "active"
+        self.assertEqual(
+            self.webhook(
+                "customer.subscription.updated",
+                subscription,
+                event_id="evt_payment_recovered",
+                created=base_created + 3,
+            ),
+            200,
+        )
+        _, entitlements, _ = self.call("GET", "/entitlements/me")
+        self.assertEqual(entitlements["plan"], "basic")
+        self.assertFalse(entitlements["payment_overdue"])
+        self.assertEqual(self.call("GET", "/backups/versions")[0], 200)
 
 
 if __name__ == "__main__":

@@ -178,4 +178,39 @@ assert.ok(obsidianStudio[1].includes("no device, account, or storage actions wer
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
+
+// Production route security and subscription regression checks.
+const authGate = worker.indexOf("user, denied = await self.require_user(request)");
+const recordRouter = worker.indexOf("app_record_parts = path.strip");
+assert.ok(authGate >= 0 && recordRouter > authGate,
+  "App-record routes must execute after authenticated-user enforcement.");
+
+const paidGate = worker.indexOf("if self.paid_dashboard_required() and");
+assert.ok(paidGate >= 0, "Configurable paid-dashboard gate must exist.");
+const paidGateBlock = worker.slice(paidGate, worker.indexOf("\n        if path.startswith(\"/api/v1/backups\")", paidGate));
+assert.ok(paidGateBlock.includes('path.startswith("/api/v1/apps/")') &&
+          paidGateBlock.includes('"/records" in path'),
+  "App-record routes must be included in the configurable Basic-plan gate.");
+assert.ok(paidGateBlock.includes('await self.require_plan(uid, "basic")'),
+  "Paid dashboard enforcement must require Basic for app records.");
+
+assert.ok(worker.includes('await self.require_plan(uid, "pro")'),
+  "Existing Pro-only feature restrictions must remain intact.");
+
+assert.ok(worker.includes(
+  '"FROM app_records WHERE record_id=? AND user_id=? AND app_id=?",'
+), "Record re-fetches must be scoped to the owning user and app.");
+assert.ok(worker.includes(
+  '"WHERE record_id=? AND user_id=? AND app_id=? AND version=?",'
+), "Updates and deletes must enforce record, owner, app, and version.");
+assert.ok(worker.includes(
+  '"SELECT version FROM app_records WHERE record_id=? AND user_id=? AND app_id=?"'
+), "Conflict lookups must remain scoped to the owning app.");
+
+assert.ok(worker.includes(
+  'if len(app_record_parts) in {5, 6} and app_record_parts[:3] == ["api", "v1", "apps"]'
+), "App-record route must validate the API path structure.");
+assert.ok(worker.includes('if app_id not in APP_RECORD_TYPES:'),
+  "Unknown app IDs must be rejected.");
+
 console.log("PASS: app record API covers all 16 apps; migration executes; ownership and version guards are present.");

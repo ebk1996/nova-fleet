@@ -34,6 +34,15 @@
   byId("product-title").textContent = `${appName} workspace`;
   byId("product-category").textContent = app.category || "NOVA WORKSPACE";
   byId("product-description").textContent = app.description || app.tagline || "A private workspace for your team.";
+  if (slug === "nova-fleet" && !byId("system-intelligence-link")) {
+    const link = document.createElement("a");
+    link.id = "system-intelligence-link";
+    link.href = "/intelligence/";
+    link.className = "primary";
+    link.textContent = "Open System Intelligence";
+    link.style.cssText = "display:inline-flex;margin-top:14px;padding:10px 16px;border-radius:7px;text-decoration:none;font-weight:700";
+    byId("product-description").insertAdjacentElement("afterend", link);
+  }
   byId("nova-cycle-panel").hidden = slug !== "nova-fleet" && slug !== "nova-code";
   let plans = null, billingReady = false;
   const PENDING = "nova-pending-plan";
@@ -265,6 +274,27 @@
         }];
         await saveWorkspace(next);
       },
+      onListRecords: async (type) => {
+        const params = new URLSearchParams({ type, limit: "50" });
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records?${params}`);
+        return result.records || [];
+      },
+      onCreateRecord: async (type, title, data) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records`, {
+          method: "POST", body: JSON.stringify({ type, title, data })
+        });
+        return result.record;
+      },
+      onUpdateRecord: async (recordId, version, changes) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`, {
+          method: "PATCH", body: JSON.stringify({ version, ...changes })
+        });
+        return result.record;
+      },
+      onDeleteRecord: async (recordId, version) => api(
+        `/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`,
+        { method: "DELETE", body: JSON.stringify({ version }) }
+      ),
       onNotify: (msg, kind = "") => notice(msg, kind)
     });
   }

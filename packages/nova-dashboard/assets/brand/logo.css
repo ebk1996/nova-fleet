@@ -1,0 +1,16 @@
+/* NOVA Fleet brand mark */
+.nova-brand-mark {
+  display: block;
+  width: clamp(30px, 3vw, 42px);
+  height: clamp(30px, 3vw, 42px);
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.nova-brand-mark--hero {
+  width: clamp(64px, 9vw, 112px);
+  height: clamp(64px, 9vw, 112px);
+}
+.nova-brand-mark--compact {
+  width: 28px;
+  height: 28px;
+}
