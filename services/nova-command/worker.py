@@ -768,7 +768,7 @@ class Default(WorkerEntrypoint):
         row = await self.db_first("SELECT task_id,model,prompt FROM engineering_tasks WHERE user_id=? AND target_device_id=? AND status='queued' ORDER BY created_at LIMIT 1",device["user_id"],device["device_id"])
         if not row:
             return json_response({"tasks":[]})
-        leased = await self.db_first("UPDATE engineering_tasks SET status='leased',device_id=?,lease_expires_at=?,attempts=attempts+1,updated_at=? WHERE task_id=? AND status='queued' RETURNING task_id,model,prompt,attempts",device["device_id"],now+300,now_text(),row["task_id"])
+        leased = await self.db_first("UPDATE engineering_tasks SET status='leased',device_id=?,lease_expires_at=?,attempts=attempts+1,updated_at=? WHERE task_id=? AND status='queued' RETURNING task_id,model,prompt,attempts",device["device_id"],now+1800,now_text(),row["task_id"])
         if not leased:
             return json_response({"tasks":[]})
         await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),leased["task_id"],device["user_id"],"leased",device["device_id"],now_text())
