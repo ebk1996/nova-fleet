@@ -1184,26 +1184,82 @@ export const APP_STUDIOS = {
     }
   },
   "nova-forge": {
-    kicker: "VERSIONED CHANGELOGS & RELEASE NOTES",
-    fields: [
-      { name: "version", label: "Version / Tag", type: "text", placeholder: "v1.4.0" },
-      { name: "change_type", label: "Change Kind", type: "select", options: ["Added", "Changed", "Fixed", "Breaking"] }
-    ],
-    renderExtra(container, { entries, onNotify }) {
+    kicker: "RELEASE GOVERNANCE · ARTIFACT REGISTER · APPROVAL GATES",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
-          <div class="studio-head">
-            <div><p class="eyebrow">FOUNDRY CHANGELOG GENERATOR</p><h3>Copy Release Notes</h3></div>
-            <button type="button" class="quiet" id="forge-copy-notes">Copy Changelog Markdown</button>
-          </div>
-          <p class="fine">${entries.length} logged release entries ready for export.</p>
-        </div>`;
-      container.querySelector("#forge-copy-notes")?.addEventListener("click", async () => {
-        const text = ["# Release Notes", "", ...entries.map((x) =>
-          `- **${x.meta?.version || "Unreleased"}** [${x.meta?.change_type || "Update"}] ${x.title}${x.details ? ` — ${x.details}` : ""}`)].join("\n");
-        await navigator.clipboard?.writeText(text);
-        onNotify?.("Release notes copied to clipboard.", "success");
-      });
+        <section class="studio-card">
+          <div class="studio-head"><div><p class="eyebrow">FOUNDRY · RELEASE ENGINEERING</p><h3>Release governance workbench</h3></div><span class="badge">Persistent records</span></div>
+          <p class="fine">Coordinate release candidates, artifact references, and approval gates. Foundry records evidence and decisions; it does not build, sign, scan, deploy, or verify artifacts automatically.</p>
+          <h4>Release candidates</h4>
+          <form id="forge-release-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Release name / version" aria-label="Release">
+            <input name="app" maxlength="100" required placeholder="NOVA app / product" aria-label="App">
+            <input name="owner" maxlength="120" placeholder="Release owner" aria-label="Owner">
+            <input name="source_ref" maxlength="240" placeholder="Commit / tag / build reference" aria-label="Source reference">
+            <input name="target_date" type="date" aria-label="Target date">
+            <button class="primary" type="submit">Create release candidate</button>
+          </form>
+          <div id="forge-release-list" class="studio-pills"></div>
+          <h4>Artifact evidence</h4>
+          <form id="forge-artifact-form" class="studio-inline-form">
+            <select name="release_id" id="forge-artifact-release" required aria-label="Release"><option value="">Select release</option></select>
+            <input name="title" maxlength="160" required placeholder="Artifact / package name" aria-label="Artifact">
+            <input name="version" maxlength="100" required placeholder="Version / tag" aria-label="Version">
+            <input name="digest" maxlength="240" placeholder="SHA-256 digest / immutable reference" aria-label="Digest">
+            <input name="location" maxlength="240" placeholder="Registry / storage URL" aria-label="Location">
+            <button class="quiet" type="submit">Register artifact</button>
+          </form>
+          <div id="forge-artifact-list" class="studio-pills"></div>
+          <h4>Approval gates</h4>
+          <form id="forge-approval-form" class="studio-inline-form">
+            <select name="release_id" id="forge-approval-release" required aria-label="Release"><option value="">Select release</option></select>
+            <input name="title" maxlength="160" required placeholder="QA / security / product gate" aria-label="Approval gate">
+            <input name="approver" maxlength="120" placeholder="Approver" aria-label="Approver">
+            <textarea name="evidence" maxlength="1000" rows="2" placeholder="Evidence / review reference" aria-label="Evidence"></textarea>
+            <button class="quiet" type="submit">Add approval gate</button>
+          </form>
+          <div id="forge-approval-list" class="studio-pills"></div>
+          <div id="forge-status" class="studio-output" aria-live="polite">Loading release records…</div>
+        </section>`;
+      const status = container.querySelector("#forge-status");
+      const releaseHost = container.querySelector("#forge-release-list");
+      const artifactHost = container.querySelector("#forge-artifact-list");
+      const approvalHost = container.querySelector("#forge-approval-list");
+      const selects = ["#forge-artifact-release", "#forge-approval-release"].map((id) => container.querySelector(id));
+      let releases = [], artifacts = [], approvals = [];
+      const el = (tag, value, cls) => { const n = document.createElement(tag); if (value !== undefined) n.textContent = value; if (cls) n.className = cls; return n; };
+      const releaseName = (id) => releases.find((x) => x.id === id)?.title || "Release not found";
+      const refresh = async () => {
+        try {
+          [releases, artifacts, approvals] = await Promise.all([onListRecords("releases"), onListRecords("artifacts"), onListRecords("approvals")]);
+          for (const select of selects) { const prior = select.value; select.replaceChildren(el("option", "Select release")); select.options[0].value = ""; for (const x of releases) { const o = el("option", x.title); o.value = x.id; select.append(o); } if (releases.some((x) => x.id === prior)) select.value = prior; }
+          releaseHost.replaceChildren(); artifactHost.replaceChildren(); approvalHost.replaceChildren();
+          for (const item of releases) {
+            const card = el("article", undefined, "studio-card");
+            card.append(el("strong", item.title), el("p", `${item.data?.app || "App not set"} · ${item.data?.owner || "Unassigned"} · ${item.data?.target_date || "No target date"} · Source: ${item.data?.source_ref || "Not linked"} · ${item.data?.status || "draft"}`, "fine"));
+            for (const [label, next] of [["Ready for approval", "pending_approval"], ["Mark released (manual)", "released"]]) { if (item.data?.status === "released") continue; const b = el("button", label, "quiet studio-mini-btn"); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { await onUpdateRecord(item.id, item.version, {data:{...item.data,status:next}}); await refresh(); onNotify?.("Release status recorded; no deployment was performed.", "success"); } catch (e) { onNotify?.(e.message, "error"); b.disabled = false; } }); card.append(b); }
+            releaseHost.append(card);
+          }
+          if (!releases.length) releaseHost.append(el("p", "No release candidates.", "fine"));
+          for (const item of artifacts) { const card = el("article", undefined, "studio-card"); card.append(el("strong", item.title), el("p", `${releaseName(item.data?.release_id)} · Version: ${item.data?.version || "N/A"} · Digest: ${item.data?.digest || "Not supplied"} · Location: ${item.data?.location || "Not linked"}`, "fine")); artifactHost.append(card); }
+          if (!artifacts.length) artifactHost.append(el("p", "No artifact evidence.", "fine"));
+          for (const item of approvals) {
+            const card = el("article", undefined, "studio-card"); card.append(el("strong", item.title), el("p", `${releaseName(item.data?.release_id)} · Approver: ${item.data?.approver || "Unassigned"} · ${item.data?.status || "pending"}`, "fine"));
+            if (item.data?.evidence) card.append(el("p", item.data.evidence, "fine"));
+            if (item.data?.status === "pending") for (const decision of ["approved", "rejected"]) { const b = el("button", decision === "approved" ? "Approve (record only)" : "Reject", "quiet studio-mini-btn"); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { await onUpdateRecord(item.id, item.version, {data:{...item.data,status:decision}}); await refresh(); } catch (e) { onNotify?.(e.message, "error"); b.disabled = false; } }); card.append(b); }
+            approvalHost.append(card);
+          }
+          if (!approvals.length) approvalHost.append(el("p", "No approval gates.", "fine"));
+          status.textContent = "Records loaded. Artifact digests and approvals are operator-supplied evidence; no build, signature, scan, or deployment was verified.";
+          status.className = "studio-output";
+        } catch (e) { status.textContent = `Could not load Foundry records: ${e.message}`; status.className = "studio-output err"; }
+      };
+      const bind = (id, type, make) => container.querySelector(id)?.addEventListener("submit", async (event) => { event.preventDefault(); const form = event.currentTarget, v = new FormData(form), b = form.querySelector("button[type=submit]"); b.disabled = true; try { const r = make(v); await onCreateRecord(type, r.title, r.data); form.reset(); await refresh(); onNotify?.("Foundry record saved.", "success"); } catch (e) { onNotify?.(e.message, "error"); } finally { b.disabled = false; } });
+      bind("#forge-release-form", "releases", (v) => ({title:String(v.get("title")||"").trim(),data:{app:String(v.get("app")||"").trim(),owner:String(v.get("owner")||"").trim(),source_ref:String(v.get("source_ref")||"").trim(),target_date:String(v.get("target_date")||""),status:"draft"}}));
+      bind("#forge-artifact-form", "artifacts", (v) => ({title:String(v.get("title")||"").trim(),data:{release_id:String(v.get("release_id")||""),version:String(v.get("version")||"").trim(),digest:String(v.get("digest")||"").trim(),location:String(v.get("location")||"").trim()}}));
+      bind("#forge-approval-form", "approvals", (v) => ({title:String(v.get("title")||"").trim(),data:{release_id:String(v.get("release_id")||""),approver:String(v.get("approver")||"").trim(),evidence:String(v.get("evidence")||"").trim(),status:"pending"}}));
+      refresh();
     }
   },
   "nova-graph": {
