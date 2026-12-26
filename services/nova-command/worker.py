@@ -588,6 +588,8 @@ class Default(WorkerEntrypoint):
             return await self.intelligence_pairing(request, user)
         if path == "/api/v1/intelligence/devices" and method == "GET":
             return await self.intelligence_devices(uid)
+        if path == "/api/v1/intelligence/telemetry" and method == "GET":
+            return await self.intelligence_telemetry(uid)
         if path.startswith("/api/v1/intelligence/devices/") and path.endswith("/background") and method == "POST":
             device_id = path[len("/api/v1/intelligence/devices/"):-len("/background")].strip("/")
             if device_id and "/" not in device_id:
@@ -699,6 +701,11 @@ class Default(WorkerEntrypoint):
         rows=await self.db_all("SELECT device_id,name,platform,background_enabled,last_seen,created_at FROM intelligence_devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_seen DESC",uid)
         return json_response({"devices":[{"deviceId":r["device_id"],"name":r["name"],"platform":r["platform"],"backgroundEnabled":bool(r["background_enabled"]),"lastSeen":int(r["last_seen"]),"createdAt":r["created_at"]} for r in rows]})
 
+    async def intelligence_telemetry(self, uid):
+        rows=await self.db_all("SELECT h.device_id,d.name,h.sampled_at,h.cpu_percent,h.memory_percent,h.process_count FROM intelligence_telemetry_history h JOIN intelligence_devices d ON d.device_id=h.device_id WHERE d.user_id=? AND d.revoked_at IS NULL ORDER BY h.sampled_at DESC LIMIT 240",uid)
+        rows.reverse()
+        return json_response({"samples":[{"deviceId":r["device_id"],"name":r["name"],"sampledAt":int(r["sampled_at"]),"cpuPercent":float(r["cpu_percent"]),"memoryPercent":float(r["memory_percent"]),"processCount":int(r["process_count"])} for r in rows]})
+
     async def intelligence_background(self, request, user, device_id):
         if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
         data=await self.read_body(request)
@@ -720,6 +727,8 @@ class Default(WorkerEntrypoint):
         try: safe["process_count"]=max(0,min(100000,int(safe.get("process_count",0))))
         except Exception: safe["process_count"]=0
         now=int(time.time())
+        if device["background_enabled"] and "cpu_percent" in telemetry and "memory_percent" in telemetry:
+            await self.db_run("INSERT INTO intelligence_telemetry_history(sample_id,device_id,sampled_at,cpu_percent,memory_percent,process_count) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),device["device_id"],now,safe["cpu_percent"],safe["memory_percent"],safe["process_count"])
         previous=await self.db_first("SELECT payload_json FROM intelligence_telemetry WHERE device_id=?",device["device_id"])
         await self.db_run("INSERT INTO intelligence_telemetry(device_id,payload_json,updated_at) VALUES(?,?,?) ON CONFLICT(device_id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at",device["device_id"],json.dumps(safe),now)
         await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",now,device["device_id"])
