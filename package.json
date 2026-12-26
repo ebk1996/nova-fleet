@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --check packages/nova-dashboard/dashboard.js packages/nova-dashboard/app-studios.js scripts/build-app-dashboards.mjs && npm run build",
+    "test": "node --check packages/nova-dashboard/dashboard.js && node --input-type=module --check < packages/nova-dashboard/app-studios.js && node --check scripts/build-app-dashboards.mjs && node scripts/test-product-workflows.mjs && npm run build",
     "build": "node scripts/build-app-dashboards.mjs"
   },
   "keywords": [],
