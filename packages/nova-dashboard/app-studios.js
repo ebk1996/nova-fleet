@@ -877,19 +877,120 @@ export const APP_STUDIOS = {
     }
   },
   "nova-hub": {
-    kicker: "ANNOUNCEMENTS, STATUS UPDATES & SUBSCRIBER NOTES",
-    fields: [
-      { name: "update_type", label: "Update Category", type: "select", options: ["Announcement", "Release", "Incident", "Community"] },
-      { name: "audience", label: "Audience", type: "text", placeholder: "Members / Subscribers" }
-    ],
-    renderExtra(container, { entries }) {
+    kicker: "SERVICE REQUESTS · INTERNAL COMMUNICATIONS · EDITORIAL CONTROL",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="common-ops-title">
           <div class="studio-head">
-            <div><p class="eyebrow">COMMON UPDATE STREAM</p><h3>Community & Project Broadcasts</h3></div>
-            <span class="badge">${entries.length} updates</span>
+            <div><p class="eyebrow">COMMON · SERVICE & COMMUNICATIONS</p><h3 id="common-ops-title">Team service desk</h3></div>
+            <span class="badge">Persistent team records</span>
           </div>
-        </div>`;
+          <p class="fine">Centralize internal requests, prepare audience-specific announcements, and coordinate editorial work. Records are private to the signed-in account; publication and fulfillment remain manual.</p>
+          <div class="studio-head"><h4>Internal service requests</h4><span class="badge" id="common-request-count">0 open</span></div>
+          <form id="common-request-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Request summary" aria-label="Request summary">
+            <select name="category" aria-label="Request category"><option>IT / access</option><option>Operations</option><option>Facilities</option><option>People / HR</option><option>Finance</option><option>Other</option></select>
+            <select name="priority" aria-label="Priority"><option>Normal</option><option>Low</option><option>High</option><option>Urgent</option></select>
+            <input name="requester" maxlength="120" placeholder="Requester" aria-label="Requester">
+            <input name="owner" maxlength="120" placeholder="Assigned owner" aria-label="Assigned owner">
+            <input name="due_date" type="date" aria-label="Target date">
+            <textarea name="details" maxlength="1200" rows="2" placeholder="Request details / acceptance criteria" aria-label="Request details"></textarea>
+            <button class="primary" type="submit">Create request</button>
+          </form>
+          <div id="common-request-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Announcements & approvals</h4></div>
+          <form id="common-announcement-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Announcement title" aria-label="Announcement title">
+            <input name="audience" maxlength="160" required placeholder="Audience / recipient group" aria-label="Audience">
+            <select name="channel" aria-label="Channel"><option>In-app</option><option>Email</option><option>Internal chat</option><option>Web update</option></select>
+            <input name="owner" maxlength="120" placeholder="Communications owner" aria-label="Communications owner">
+            <textarea name="body" maxlength="2000" rows="3" required placeholder="Announcement draft" aria-label="Announcement draft"></textarea>
+            <button class="quiet" type="submit">Save announcement draft</button>
+          </form>
+          <div id="common-announcement-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Editorial & content calendar</h4></div>
+          <form id="common-content-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Content / deliverable title" aria-label="Content title">
+            <select name="content_type" aria-label="Content type"><option>Knowledge article</option><option>Release note</option><option>Customer update</option><option>Training material</option><option>Internal guide</option></select>
+            <input name="owner" maxlength="120" placeholder="Author / owner" aria-label="Author">
+            <input name="due_date" type="date" aria-label="Due date">
+            <input name="reviewer" maxlength="120" placeholder="Reviewer" aria-label="Reviewer">
+            <button class="quiet" type="submit">Add editorial item</button>
+          </form>
+          <div id="common-content-list" class="studio-pills"></div>
+          <div id="common-record-status" class="studio-output" aria-live="polite">Loading team service records…</div>
+          <p class="fine">Request completion reflects operator updates. Announcement approval does not send messages, and editorial status does not publish content to external channels.</p>
+        </section>`;
+      const status = container.querySelector("#common-record-status");
+      const requestHost = container.querySelector("#common-request-list");
+      const announcementHost = container.querySelector("#common-announcement-list");
+      const contentHost = container.querySelector("#common-content-list");
+      const count = container.querySelector("#common-request-count");
+      let requests = [], announcements = [], content = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading requests, announcements, and editorial items…";
+        try {
+          [requests, announcements, content] = await Promise.all([
+            onListRecords("requests"), onListRecords("announcements"), onListRecords("content")
+          ]);
+          count.textContent = `${requests.filter((item) => item.data?.status !== "completed" && item.data?.status !== "closed").length} open`;
+          requestHost.replaceChildren(); announcementHost.replaceChildren(); contentHost.replaceChildren();
+          for (const item of requests) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.category || "Other"} · ${item.data?.priority || "Normal"} · Requester: ${item.data?.requester || "Unassigned"} · Owner: ${item.data?.owner || "Unassigned"} · Due: ${item.data?.due_date || "Not set"} · Status: ${item.data?.status || "open"}`, "fine"));
+            if (item.data?.details) card.append(node("p", item.data.details, "fine"));
+            if (item.data?.status !== "completed" && item.data?.status !== "closed") {
+              const complete = node("button", "Mark completed (manual)", "quiet studio-mini-btn"); complete.type = "button";
+              complete.addEventListener("click", async () => { complete.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "completed", completed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update request: ${error.message}`, "error"); complete.disabled = false; } });
+              card.append(complete);
+            }
+            requestHost.append(card);
+          }
+          if (!requests.length) requestHost.append(node("p", "No service requests recorded.", "fine"));
+          for (const item of announcements) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Audience: ${item.data?.audience || "Unspecified"} · Channel: ${item.data?.channel || "Not set"} · Owner: ${item.data?.owner || "Unassigned"} · Status: ${item.data?.status || "draft"}`, "fine"));
+            if (item.data?.body) card.append(node("p", item.data.body, "fine"));
+            if (item.data?.status === "draft") {
+              const approve = node("button", "Mark approved (record only)", "quiet studio-mini-btn"); approve.type = "button";
+              approve.addEventListener("click", async () => { approve.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "approved", approved_at: new Date().toISOString() } }); await refresh(); onNotify?.("Announcement marked approved; nothing was sent.", "success"); } catch (error) { onNotify?.(`Could not update announcement: ${error.message}`, "error"); approve.disabled = false; } });
+              card.append(approve);
+            }
+            announcementHost.append(card);
+          }
+          if (!announcements.length) announcementHost.append(node("p", "No announcement drafts.", "fine"));
+          for (const item of content) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.content_type || "Content"} · Owner: ${item.data?.owner || "Unassigned"} · Reviewer: ${item.data?.reviewer || "Unassigned"} · Due: ${item.data?.due_date || "Not set"} · Status: ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.status !== "published") {
+              const ready = node("button", "Mark ready for publication", "quiet studio-mini-btn"); ready.type = "button";
+              ready.addEventListener("click", async () => { ready.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "ready_for_publication", reviewed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update content item: ${error.message}`, "error"); ready.disabled = false; } });
+              card.append(ready);
+            }
+            contentHost.append(card);
+          }
+          if (!content.length) contentHost.append(node("p", "No editorial items scheduled.", "fine"));
+          status.textContent = "Team records loaded. Requests, approvals, and editorial readiness are manual; no external message or content was published.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Common records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Common team record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#common-request-form", "requests", (v) => ({ title: String(v.get("title") || "").trim(), data: { category: String(v.get("category") || "Other"), priority: String(v.get("priority") || "Normal"), requester: String(v.get("requester") || "").trim(), owner: String(v.get("owner") || "").trim(), due_date: String(v.get("due_date") || ""), details: String(v.get("details") || "").trim(), status: "open" } }));
+      bindCreate("#common-announcement-form", "announcements", (v) => ({ title: String(v.get("title") || "").trim(), data: { audience: String(v.get("audience") || "").trim(), channel: String(v.get("channel") || "In-app"), owner: String(v.get("owner") || "").trim(), body: String(v.get("body") || "").trim(), status: "draft" } }));
+      bindCreate("#common-content-form", "content", (v) => ({ title: String(v.get("title") || "").trim(), data: { content_type: String(v.get("content_type") || "Knowledge article"), owner: String(v.get("owner") || "").trim(), due_date: String(v.get("due_date") || ""), reviewer: String(v.get("reviewer") || "").trim(), status: "planned" } }));
+      refresh();
     }
   },
   "nova-cloud": {
