@@ -42,7 +42,7 @@ for (const capability of ["test_plans", "test_runs", "defects", "onCreateRecord"
 assert.ok(proofStudio[1].includes("No tests were run"), "Proof must not represent a draft as an executed test.");
 
 
-const relayStudio = studios.match(/"nova-flow": \\{([\\s\\S]*?)\\n  \\},\\n  "nova-sweep"/);
+const relayStudio = studios.match(/"nova-flow": \{([\s\S]*?)\n  \},\n  "nova-sweep"/);
 assert.ok(relayStudio, "Relay must have a dedicated workflow control room.");
 for (const capability of ["workflows", "executions", "exceptions", "onCreateRecord", "onUpdateRecord", "destination_contacted: false", "dispatched: false", "https:"]) {
   assert.ok(relayStudio[1].includes(capability), `Relay studio must support ${capability}.`);
