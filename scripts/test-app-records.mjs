@@ -28,6 +28,19 @@ assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS app_records"));
 assert.ok(migration.includes("REFERENCES users(user_id) ON DELETE CASCADE"));
 assert.ok(migration.includes("app_records_owner_app_type_updated"));
 
+
+const dashboard = await readFile(new URL("packages/nova-dashboard/dashboard.js", root), "utf8");
+const studios = await readFile(new URL("packages/nova-dashboard/app-studios.js", root), "utf8");
+for (const callback of ["onListRecords", "onCreateRecord", "onUpdateRecord", "onDeleteRecord"]) {
+  assert.ok(dashboard.includes(callback), `Dashboard must expose ${callback} to app studios.`);
+}
+const proofStudio = studios.match(/"nova-test": \{([\s\S]*?)\n  \},\n  "nova-events"/);
+assert.ok(proofStudio, "Proof must have a dedicated release-readiness studio.");
+for (const capability of ["test_plans", "test_runs", "defects", "onCreateRecord", "onUpdateRecord"]) {
+  assert.ok(proofStudio[1].includes(capability), `Proof studio must support ${capability}.`);
+}
+assert.ok(proofStudio[1].includes("No tests were run"), "Proof must not represent a draft as an executed test.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);

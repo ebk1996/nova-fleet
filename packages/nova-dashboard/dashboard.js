@@ -274,6 +274,27 @@
         }];
         await saveWorkspace(next);
       },
+      onListRecords: async (type) => {
+        const params = new URLSearchParams({ type, limit: "50" });
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records?${params}`);
+        return result.records || [];
+      },
+      onCreateRecord: async (type, title, data) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records`, {
+          method: "POST", body: JSON.stringify({ type, title, data })
+        });
+        return result.record;
+      },
+      onUpdateRecord: async (recordId, version, changes) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`, {
+          method: "PATCH", body: JSON.stringify({ version, ...changes })
+        });
+        return result.record;
+      },
+      onDeleteRecord: async (recordId, version) => api(
+        `/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`,
+        { method: "DELETE", body: JSON.stringify({ version }) }
+      ),
       onNotify: (msg, kind = "") => notice(msg, kind)
     });
   }
