@@ -34,6 +34,14 @@ const studios = await readFile(new URL("packages/nova-dashboard/app-studios.js",
 for (const callback of ["onListRecords", "onCreateRecord", "onUpdateRecord", "onDeleteRecord"]) {
   assert.ok(dashboard.includes(callback), `Dashboard must expose ${callback} to app studios.`);
 }
+const syntaxStudio = studios.match(/"nova-code": \{([\s\S]*?)\n  \}\n\};/);
+assert.ok(syntaxStudio, "Syntax must have a dedicated engineering delivery workspace.");
+for (const capability of ["work_items", "pull_requests", "decisions", "onCreateRecord", "onUpdateRecord", "repository", "acceptance", "rationale"]) {
+  assert.ok(syntaxStudio[1].includes(capability), `Syntax studio must support ${capability}.`);
+}
+assert.ok(syntaxStudio[1].includes("Build and source-control status are not live integrations"), "Syntax must distinguish manual records from live repository status.");
+assert.ok(worker.includes('"nova-code": {"work_items", "pull_requests", "decisions"}'), "Syntax record types must remain registered.");
+
 const foundryStudio = studios.match(/"nova-forge": \{([\s\S]*?)\n  \},\n  "nova-graph"/);
 assert.ok(foundryStudio, "Foundry must have a dedicated release governance workspace.");
 for (const capability of ["releases", "artifacts", "approvals", "onCreateRecord", "onUpdateRecord", "release_id", "digest", "approver"]) {
