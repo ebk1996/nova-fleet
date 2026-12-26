@@ -12,7 +12,7 @@ API_DEFAULT = "https://api.novacode.win"
 STATE = Path.home() / ".nova-intelligence" / "device.json"
 def request(api, path, method="GET", data=None, token=None):
     body = json.dumps(data).encode() if data is not None else None
-    headers = {"Accept":"application/json"}
+    headers = {"Accept":"application/json", "User-Agent":"NOVA-Intelligence-Agent/1.0"}
     if body is not None: headers["Content-Type"]="application/json"
     if token: headers["Authorization"]="Bearer "+token
     req=urllib.request.Request(api.rstrip("/")+"/api/v1/intelligence"+path,data=body,headers=headers,method=method)
