@@ -428,26 +428,161 @@ export const APP_STUDIOS = {
     }
   },
   "nova-sweep": {
-    kicker: "AUTHORIZED SCOPE, FINDINGS & REPORT EXPORT",
+    kicker: "FINDING TRIAGE · REMEDIATION OWNERSHIP · EXCEPTION TRACKING",
     fields: [
-      { name: "asset_scope", label: "Target Asset", type: "text", placeholder: "api.target.com" },
-      { name: "severity", label: "Severity", type: "select", options: ["Critical", "High", "Medium", "Low", "Informational"] }
+      { name: "asset_scope", label: "Authorized Asset", type: "text", placeholder: "api.example.com" },
+      { name: "severity", label: "Severity", type: "select", options: ["critical", "high", "medium", "low", "informational"] }
     ],
-    renderExtra(container, { entries, onNotify }) {
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="sentinel-triage-title">
           <div class="studio-head">
-            <div><p class="eyebrow">SENTINEL TRIAGE & EXPORT</p><h3>Findings Markdown Brief</h3></div>
-            <button type="button" class="quiet" id="sentinel-export-md">Copy Markdown Report</button>
+            <div><p class="eyebrow">SENTINEL · DEFENSIVE OPERATIONS</p><h3 id="sentinel-triage-title">Finding triage & remediation queue</h3></div>
+            <span class="badge">Private records</span>
           </div>
-          <p class="fine">Track only explicitly authorized targets and program rules. Export clean findings notes for triage.</p>
-        </div>`;
-      container.querySelector("#sentinel-export-md")?.addEventListener("click", async () => {
-        const md = ["# Security Triage Notes", "", ...entries.map((item) =>
-          `## [${item.meta?.severity || "Note"}] ${item.title}\n- **Asset:** ${item.meta?.asset_scope || "Unspecified"}\n- **Status:** ${item.status}\n\n${item.details || "_No additional notes._"}\n`)].join("\n");
-        await navigator.clipboard?.writeText(md);
-        onNotify?.("Copied findings report as Markdown.", "success");
+          <p class="fine">Record findings from authorized reviews, assign remediation ownership, and document risk exceptions. This workspace does not scan assets or independently verify remediation.</p>
+          <form id="sentinel-finding-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Finding title" aria-label="Finding title">
+            <input name="asset" maxlength="255" required placeholder="Authorized asset / hostname" aria-label="Authorized asset">
+            <select name="severity" aria-label="Severity"><option>critical</option><option>high</option><option>medium</option><option>low</option><option>informational</option></select>
+            <input name="owner" maxlength="100" placeholder="Remediation owner" aria-label="Remediation owner">
+            <input name="due_date" type="date" aria-label="Target remediation date">
+            <textarea name="summary" maxlength="4000" rows="3" placeholder="Evidence summary, source, and recommended action" aria-label="Finding summary"></textarea>
+            <button class="primary" type="submit">Record finding</button>
+          </form>
+          <div id="sentinel-record-status" class="studio-output" aria-live="polite">Loading security records…</div>
+          <div class="studio-head"><h4>Finding queue</h4><span class="badge" id="sentinel-finding-count">0</span></div>
+          <div id="sentinel-finding-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Remediation plans</h4></div>
+          <div id="sentinel-remediation-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Risk exceptions</h4></div>
+          <form id="sentinel-exception-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Exception / accepted risk" aria-label="Exception title">
+            <input name="finding_id" maxlength="100" placeholder="Related finding ID (optional)" aria-label="Related finding ID">
+            <input name="review_date" type="date" aria-label="Exception review date">
+            <textarea name="rationale" maxlength="2000" rows="2" required placeholder="Business rationale and compensating controls" aria-label="Exception rationale"></textarea>
+            <button class="quiet" type="submit">Document exception</button>
+          </form>
+          <div id="sentinel-exception-list" class="studio-pills"></div>
+        </section>`;
+      const status = container.querySelector("#sentinel-record-status");
+      const findingHost = container.querySelector("#sentinel-finding-list");
+      const remediationHost = container.querySelector("#sentinel-remediation-list");
+      const exceptionHost = container.querySelector("#sentinel-exception-list");
+      const count = container.querySelector("#sentinel-finding-count");
+      let findings = [], remediations = [], exceptions = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading findings, remediation plans, and exceptions…";
+        try {
+          [findings, remediations, exceptions] = await Promise.all([
+            onListRecords("findings"), onListRecords("remediations"), onListRecords("exceptions")
+          ]);
+          count.textContent = String(findings.length);
+          findingHost.replaceChildren(); remediationHost.replaceChildren(); exceptionHost.replaceChildren();
+          for (const finding of findings) {
+            const card = node("article", undefined, "studio-card");
+            card.append(
+              node("strong", finding.title),
+              node("p", `${finding.data?.severity || "unrated"} · ${finding.data?.asset || "Asset unspecified"} · ${finding.data?.status || "open"}`, "fine"),
+              node("p", `Owner: ${finding.data?.owner || "Unassigned"} · Target date: ${finding.data?.due_date || "Not set"}`, "fine"),
+              node("p", finding.data?.summary || "No evidence summary provided.", "fine")
+            );
+            if (!remediations.some((item) => item.data?.finding_id === finding.id)) {
+              const plan = node("button", "Create remediation plan", "quiet studio-mini-btn");
+              plan.type = "button";
+              plan.addEventListener("click", async () => {
+                plan.disabled = true;
+                try {
+                  await onCreateRecord("remediations", `Remediation: ${finding.title}`, {
+                    finding_id: finding.id, owner: finding.data?.owner || "",
+                    due_date: finding.data?.due_date || "", status: "planned",
+                    plan: "", verification_status: "not_verified",
+                    created_at: new Date().toISOString()
+                  });
+                  await refresh();
+                  onNotify?.("Remediation plan created. Completion has not been verified.", "success");
+                } catch (error) { onNotify?.(`Could not create remediation: ${error.message}`, "error"); plan.disabled = false; }
+              });
+              card.append(plan);
+            }
+            findingHost.append(card);
+          }
+          if (!findings.length) findingHost.append(node("p", "No findings recorded. Add a finding from an authorized review above.", "fine"));
+          for (const item of remediations) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Owner: ${item.data?.owner || "Unassigned"} · Due: ${item.data?.due_date || "Not set"} · Status: ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.status !== "in_progress" && item.data?.status !== "closed") {
+              const start = node("button", "Mark in progress", "quiet studio-mini-btn");
+              start.type = "button";
+              start.addEventListener("click", async () => {
+                start.disabled = true;
+                try {
+                  await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "in_progress" } });
+                  await refresh();
+                  onNotify?.("Remediation status updated. No fix was verified.", "success");
+                } catch (error) { onNotify?.(`Could not update remediation: ${error.message}`, "error"); start.disabled = false; }
+              });
+              card.append(start);
+            }
+            remediationHost.append(card);
+          }
+          if (!remediations.length) remediationHost.append(node("p", "No remediation plans yet.", "fine"));
+          for (const item of exceptions) {
+            exceptionHost.append(node("article", `${item.title} · Review: ${item.data?.review_date || "Not scheduled"} · ${item.data?.status || "open"}`, "studio-card"));
+          }
+          if (!exceptions.length) exceptionHost.append(node("p", "No risk exceptions documented.", "fine"));
+          status.textContent = "Security records loaded. Findings are operator-entered; remediation status is not independent proof of a fix.";
+        } catch (error) {
+          status.textContent = `Could not load Sentinel records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn");
+          retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      container.querySelector("#sentinel-finding-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget; const values = new FormData(form);
+        const asset = String(values.get("asset") || "").trim();
+        if (!asset || /[\s/]/.test(asset) || asset.startsWith("-")) {
+          onNotify?.("Enter a hostname or asset identifier without a URL path.", "error"); return;
+        }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("findings", String(values.get("title") || "").trim(), {
+            asset, severity: String(values.get("severity") || "medium"),
+            owner: String(values.get("owner") || "").trim(),
+            due_date: String(values.get("due_date") || ""),
+            summary: String(values.get("summary") || "").trim(),
+            status: "open", source: "operator_entered", created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh();
+          onNotify?.("Finding saved to your private Sentinel records.", "success");
+        } catch (error) { onNotify?.(`Could not save finding: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
       });
+      container.querySelector("#sentinel-exception-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget; const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("exceptions", String(values.get("title") || "").trim(), {
+            finding_id: String(values.get("finding_id") || "").trim(),
+            review_date: String(values.get("review_date") || ""),
+            rationale: String(values.get("rationale") || "").trim(),
+            status: "open", created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh();
+          onNotify?.("Risk exception documented. Review remains a manual responsibility.", "success");
+        } catch (error) { onNotify?.(`Could not document exception: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      refresh();
     }
   },
   "nova-book": {
