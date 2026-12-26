@@ -15,7 +15,8 @@ def request(api, path, method="GET", data=None, token=None):
     headers = {"Accept":"application/json", "User-Agent":"NOVA-Intelligence-Agent/1.0"}
     if body is not None: headers["Content-Type"]="application/json"
     if token: headers["Authorization"]="Bearer "+token
-    req=urllib.request.Request(api.rstrip("/")+"/api/v1/intelligence"+path,data=body,headers=headers,method=method)
+    route = path if path.startswith("/api/v1/") else "/api/v1/intelligence"+path
+    req=urllib.request.Request(api.rstrip("/")+route,data=body,headers=headers,method=method)
     with urllib.request.urlopen(req,timeout=20) as response: return json.loads(response.read().decode())
 def save_state(value):
     STATE.parent.mkdir(parents=True,exist_ok=True)
@@ -79,6 +80,30 @@ def scan():
         if out.returncode not in (0,1): return {"engine":"ClamAV","status":"error","detail":out.stderr[:400]}
         return {"engine":"ClamAV","status":"completed","detections":lines,"confirmed":True}
     except Exception as e: return {"engine":"ClamAV","status":"error","detail":str(e)[:300]}
+def run_local_model(model, prompt):
+    # Localhost-only Ollama; no hosted model endpoint is used.
+    body = json.dumps({"model":model,"prompt":prompt,"stream":False}).encode()
+    req = urllib.request.Request("http://127.0.0.1:11434/api/generate",data=body,
+        headers={"Content-Type":"application/json","Accept":"application/json"},method="POST")
+    with urllib.request.urlopen(req,timeout=900) as response:
+        payload = json.loads(response.read().decode())
+    return str(payload.get("response",""))[:190000]
+
+def process_engineering_tasks(api, token):
+    tasks = request(api,"/api/v1/engineering/agent/tasks",token=token).get("tasks",[])
+    for task in tasks[:1]:
+        task_id = str(task.get("task_id",""))
+        try:
+            result = run_local_model(str(task.get("model","")),str(task.get("prompt","")))
+            request(api,"/api/v1/engineering/agent/tasks/result","POST",
+                {"task_id":task_id,"status":"completed","result":result},token)
+        except Exception as exc:
+            try:
+                request(api,"/api/v1/engineering/agent/tasks/result","POST",
+                    {"task_id":task_id,"status":"failed","error":str(exc)[:1500]},token)
+            except Exception as report_error:
+                print("Could not report task failure:",str(report_error)[:200],file=sys.stderr)
+
 def main():
     p=argparse.ArgumentParser(description="NOVA local endpoint agent")
     p.add_argument("--api",default=API_DEFAULT);p.add_argument("--pair-code");p.add_argument("--interval",type=int,default=15)
@@ -92,6 +117,7 @@ def main():
             heartbeat=request(api,"/agent/heartbeat","POST",{"telemetry":{}},token)
             if heartbeat.get("backgroundEnabled"):
                 request(api,"/agent/heartbeat","POST",{"telemetry":telemetry()},token)
+            process_engineering_tasks(api,token)
             commands=request(api,"/agent/commands",token=token).get("commands",[])
             for command in commands:
                 if command.get("kind")=="scan":
