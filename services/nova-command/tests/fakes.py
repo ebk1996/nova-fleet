@@ -143,6 +143,6 @@ def build(**overrides):
     env = {"DB": D1(), "COOKIE_DOMAIN": ".novacode.win", "NOVA_BILLING_ENABLED": "true", "NOVA_BILLING_MODE": "test",
            "STRIPE_SECRET_KEY": "sk_test_fake", "STRIPE_WEBHOOK_SECRET": "whsec_test",
            "STRIPE_NOVA_BASIC_PRICE_ID": "price_basic", "STRIPE_NOVA_PRO_PRICE_ID": "price_pro",
-           "NOVA_BASIC_MONTHLY_PRICE_USD": "10", "NOVA_PRO_MONTHLY_PRICE_USD": "30", **overrides}
+           "NOVA_BASIC_MONTHLY_PRICE_USD": "3", "NOVA_PRO_MONTHLY_PRICE_USD": "6", **overrides}
     api.env = types.SimpleNamespace(**env)
     return api, stripe
