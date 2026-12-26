@@ -206,11 +206,13 @@
   // Session-scoped project import. Limits protect the browser and local model from accidental huge uploads.
   const importedProject = new Map();
   const TEXT_EXTENSIONS = new Set([".txt",".md",".mdx",".json",".jsonc",".yaml",".yml",".toml",".ini",".env.example",".py",".js",".mjs",".cjs",".ts",".tsx",".jsx",".html",".htm",".css",".scss",".sass",".less",".sql",".sh",".bash",".zsh",".ps1",".bat",".cmd",".go",".rs",".java",".kt",".c",".h",".cpp",".hpp",".cs",".php",".rb",".vue",".svelte",".xml",".svg",".graphql",".gql",".prisma",".dockerfile",".gitignore",".editorconfig",".conf",".cfg"]);
-  function projectTextFile(path, file) {
+  function projectTextFile(path) {
     const name = path.toLowerCase();
-    const dot = name.lastIndexOf(".");
-    const ext = dot >= 0 ? name.slice(dot) : "";
-    return TEXT_EXTENSIONS.has(ext) || /(^|\\/)(dockerfile|makefile|readme|license|\.gitignore|\.editorconfig)$/.test(name);
+    const base = name.split("/").pop() || name;
+    const dot = base.lastIndexOf(".");
+    const ext = dot >= 0 ? base.slice(dot) : "";
+    return TEXT_EXTENSIONS.has(ext) || base === ".env" || base.startsWith(".env.") ||
+      /^(dockerfile|makefile|readme|license|\.gitignore|\.editorconfig)$/.test(base);
   }
   function renderImportedProject() {
     const list = $("project-file-list");
@@ -226,20 +228,22 @@
       row.append(name, size);
       list.append(row);
     });
-    $("project-import-status").textContent = entries.length + " text files imported · " + (entries.reduce((sum, item) => sum + item[1].size, 0) / 1048576).toFixed(2) + " MB · session only";
+    const bytes = entries.reduce((sum, entry) => sum + entry[1].size, 0);
+    $("project-import-status").textContent = entries.length + " text files imported · " + (bytes / 1048576).toFixed(2) + " MB · session only";
     $("analyze-project").disabled = entries.length === 0;
   }
   async function importProjectFiles(fileList) {
     const selected = [...(fileList || [])];
     if (!selected.length) return;
-    if (selected.length > 500) { $("project-import-status").textContent = "Import limited to 500 files at a time."; return; }
-    let total = 0, added = 0, skipped = 0;
+    let total = [...importedProject.values()].reduce((sum, item) => sum + item.size, 0);
+    let added = 0, skipped = 0;
     for (const file of selected) {
-      const path = String(file.webkitRelativePath || file.name).replace(/^\\/+/, "");
-      if (!projectTextFile(path, file)) { skipped++; continue; }
-      if (file.size > 1024 * 1024) { skipped++; continue; }
-      total += file.size;
-      if (total > 20 * 1024 * 1024) { skipped++; continue; }
+      const path = String(file.webkitRelativePath || file.name).replace(/^\/+/, "");
+      const key = path.slice(0, 500);
+      const previous = importedProject.get(key);
+      if (!projectTextFile(path) || file.size > 1024 * 1024) { skipped++; continue; }
+      if (!previous && importedProject.size >= 500) { skipped++; continue; }
+      if (total - (previous?.size || 0) + file.size > 20 * 1024 * 1024) { skipped++; continue; }
       try {
         const content = await file.text();
         if (content.includes("\0")) { skipped++; continue; }
