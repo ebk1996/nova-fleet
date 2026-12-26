@@ -1,49 +1,81 @@
 // packages/nova-dashboard/app-studios.js
 export const APP_STUDIOS = {
   "nova-fleet": {
-    kicker: "WEBSITE CHECKS & PRE-LAUNCH VERIFICATION",
-    ctaLabel: "Run Website Check",
+    kicker: "BROWSER REQUEST DIAGNOSTICS · LIMITED",
     fields: [
       { name: "target_url", label: "Target URL", type: "url", placeholder: "https://example.com", required: true },
-      { name: "check_type", label: "Check Focus", type: "select", options: ["Uptime & Latency", "Security Headers", "SEO & Meta", "TLS & Redirects"] }
+      { name: "check_type", label: "Check Focus", type: "select", options: ["Browser Request Diagnostic (limited)"] }
     ],
     renderExtra(container, { entries, onAddEntry, onNotify }) {
       container.innerHTML = `
         <div class="studio-card">
           <div class="studio-head">
-            <div><p class="eyebrow">PROOF DIAGNOSTIC RUNNER</p><h3>Instant Header & Reachability Check</h3></div>
-            <span class="badge">Client-side + Workspace Log</span>
+            <div><p class="eyebrow">LAUNCHPAD · BROWSER DIAGNOSTIC</p><h3>Browser Request Check</h3></div>
+            <span class="badge">Limited · Not uptime monitoring</span>
           </div>
           <form id="proof-probe-form" class="studio-inline-form">
-            <input id="proof-url-input" type="url" required placeholder="https://client-site.com" aria-label="Website URL to check">
-            <button class="primary" type="submit">Check Site Now</button>
+            <input id="proof-url-input" type="url" required placeholder="https://your-authorized-site.com" aria-label="Website URL to check">
+            <button class="primary" type="submit">Run Browser Check</button>
           </form>
-          <div id="proof-probe-result" class="studio-output" aria-live="polite">Enter a URL to inspect reachability, response time, and log a finding to your workspace.</div>
+          <div id="proof-probe-result" class="studio-output" aria-live="polite">Checks whether this browser can initiate a request. It cannot verify HTTP status, response headers, SEO, or certificate validity.</div>
         </div>`;
       container.querySelector("#proof-probe-form")?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const rawUrl = container.querySelector("#proof-url-input").value.trim();
         const out = container.querySelector("#proof-probe-result");
-        const started = performance.now();
-        out.textContent = `Checking ${rawUrl}…`;
-        let statusText = "Reachable (opaque/CORS mode)";
+        let target;
         try {
-          await fetch(rawUrl, { mode: "no-cors", cache: "no-store" });
-        } catch {
-          statusText = "Unreachable or blocked by network/TLS";
+          target = new URL(rawUrl);
+          if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
+            throw new Error("Use an HTTP or HTTPS URL without embedded credentials.");
+          }
+        } catch (error) {
+          out.textContent = error.message || "Enter a valid HTTP or HTTPS URL.";
+          out.className = "studio-output err";
+          return;
+        }
+
+        const started = performance.now();
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        out.textContent = `Requesting ${target.origin}…`;
+        out.className = "studio-output";
+        let outcome = "request_completed_response_opaque";
+        let summary = "The browser completed the request, but no HTTP status or response headers are available in this cross-origin check.";
+        try {
+          await fetch(target.href, { mode: "no-cors", cache: "no-store", signal: controller.signal });
+        } catch (error) {
+          outcome = error.name === "AbortError" ? "request_timed_out" : "request_failed_or_blocked";
+          summary = error.name === "AbortError"
+            ? "The browser request timed out after 10 seconds. This does not identify the underlying cause."
+            : "The browser could not complete the request. DNS, network, TLS, or browser policy may be responsible; this check cannot distinguish them.";
+        } finally {
+          clearTimeout(timeout);
         }
         const ms = Math.round(performance.now() - started);
-        const summary = `${statusText} in ${ms}ms · Checked ${new Date().toLocaleTimeString()}`;
-        out.innerHTML = `<strong>${rawUrl}</strong> — ${summary} <button type="button" class="quiet studio-mini-btn" id="proof-save-finding">Save to Checks</button>`;
-        container.querySelector("#proof-save-finding")?.addEventListener("click", async () => {
+        const checkedAt = new Date().toISOString();
+        const display = document.createElement("div");
+        const heading = document.createElement("strong");
+        heading.textContent = target.origin;
+        const detail = document.createElement("p");
+        detail.textContent = `${summary} Elapsed browser time: ${ms} ms.`;
+        display.append(heading, detail);
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "quiet studio-mini-btn";
+        save.textContent = "Save diagnostic record";
+        display.append(save);
+        out.replaceChildren(display);
+        out.className = outcome === "request_completed_response_opaque" ? "studio-output ok" : "studio-output err";
+        save.addEventListener("click", async () => {
           await onAddEntry({
-            area: entries[0]?.area || "Checks",
-            title: `Site check: ${rawUrl} (${ms}ms)`,
-            details: `${summary}\nNext step: Verify HSTS, CSP, X-Content-Type-Options, canonical URL, and response budget.`,
+            area: entries[0]?.area || "Portfolio Checks",
+            title: `Browser request diagnostic: ${target.hostname} (${ms} ms)`,
+            details: `${summary}\nElapsed browser time: ${ms} ms.\nLimitations: no HTTP status, response headers, uptime guarantee, SEO inspection, or certificate validation was performed.`,
             status: "open",
-            meta: { url: rawUrl, latency_ms: ms, checked_at: new Date().toISOString() }
+            meta: { url: target.href, outcome, elapsed_ms: ms, checked_at: checkedAt, check_mode: "browser_no_cors" }
           });
-          onNotify?.("Saved site check result to your workspace.", "success");
+          onNotify?.("Limited browser diagnostic saved. It is not a verified uptime or security result.", "success");
         });
       });
     }
