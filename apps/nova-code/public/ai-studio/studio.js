@@ -293,15 +293,29 @@
     if (installedModels.includes(previous)) select.value = previous;
     $("queue-task").disabled = !installedModels.length || !pairedDevices.length;
   }
+  function describeTaskDevice(device) {
+    const seen = Number(device.lastSeen || 0);
+    const age = seen ? Math.max(0, Math.floor(Date.now() / 1000 - seen)) : null;
+    const seenLabel = age === null ? "last seen unknown" : age < 60 ? "active just now" : age < 3600 ? "seen " + Math.floor(age / 60) + "m ago" : "seen " + Math.floor(age / 3600) + "h ago";
+    return device.name + " · " + device.platform + " · " + seenLabel;
+  }
   async function loadTaskDevices() {
     try {
       const data = await engineeringRequest("/intelligence/devices");
-      pairedDevices = data.devices || [];
+      const current = $("task-device").value;
+      pairedDevices = (data.devices || []).slice().sort((a, b) => Number(b.lastSeen || 0) - Number(a.lastSeen || 0));
       const select = $("task-device");
       select.innerHTML = "";
-      if (!pairedDevices.length) select.add(new Option("No paired endpoints found", ""));
-      pairedDevices.forEach((device) => select.add(new Option(device.name + " · " + device.platform, device.deviceId)));
-      $("task-status").textContent = pairedDevices.length ? "Choose an endpoint and model." : "Pair an endpoint in System Intelligence first.";
+      if (!pairedDevices.length) {
+        select.add(new Option("No paired endpoints found", ""));
+        $("task-status").textContent = "Pair an endpoint in System Intelligence first.";
+      } else {
+        pairedDevices.forEach((device) => select.add(new Option(describeTaskDevice(device), device.deviceId)));
+        const preferred = pairedDevices.some((device) => device.deviceId === current) ? current : pairedDevices[0].deviceId;
+        select.value = preferred;
+        const active = pairedDevices.find((device) => device.deviceId === preferred);
+        $("task-status").textContent = "Target endpoint: " + describeTaskDevice(active) + " · " + active.deviceId;
+      }
       syncTaskModels();
     } catch (error) {
       $("task-device").innerHTML = ""; $("task-device").add(new Option("Sign in and pair a device", ""));
@@ -337,15 +351,25 @@
   $("task-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const device_id = $("task-device").value, model = $("task-model").value, prompt = $("task-prompt").value.trim();
-    if (!device_id || !model || !prompt) return;
-    $("queue-task").disabled = true; $("task-status").textContent = "Submitting task…";
+    const target = pairedDevices.find((device) => device.deviceId === device_id);
+    if (!device_id || !target || !model || !prompt) {
+      $("task-status").textContent = "Select a valid paired endpoint, connect a local model, and enter a task.";
+      return;
+    }
+    $("queue-task").disabled = true; $("task-status").textContent = "Submitting to " + target.name + "…";
     try {
-      await engineeringRequest("/engineering/tasks", { method: "POST", body: JSON.stringify({ device_id, model, prompt }) });
-      $("task-prompt").value = ""; $("task-status").textContent = "Task added to the shared queue."; await refreshTasks();
-    } catch (error) { $("task-status").textContent = error.message; }
+      const created = await engineeringRequest("/engineering/tasks", { method: "POST", body: JSON.stringify({ device_id, model, prompt }) });
+      $("task-prompt").value = "";
+      $("task-status").textContent = "Task queued for " + target.name + " (" + device_id + "). Task ID: " + (created.taskId || created.task_id || "accepted");
+      await refreshTasks();
+    } catch (error) { $("task-status").textContent = "Task submission failed: " + error.message; }
     finally { syncTaskModels(); }
   });
   $("refresh-tasks").addEventListener("click", async () => { await loadTaskDevices(); await refreshTasks(); });
+  $("task-device").addEventListener("change", () => {
+    const device = pairedDevices.find((item) => item.deviceId === $("task-device").value);
+    if (device) $("task-status").textContent = "Target endpoint: " + describeTaskDevice(device) + " · " + device.deviceId;
+  });
   $("model-select").addEventListener("change", syncTaskModels);
   // refresh task model choices after a runtime connection updates installedModels
   const taskModelObserver = new MutationObserver(syncTaskModels);
@@ -356,6 +380,8 @@
   setStatus("Not connected", "pending");
   loadTaskDevices();
   refreshTasks();
+  // Keep task state visible while the paired local agent claims and completes work.
+  window.setInterval(refreshTasks, 5000);
   const restored = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; } })();
   if (restored?.endpoint) connect();
 })();
