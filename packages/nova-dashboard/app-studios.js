@@ -80,6 +80,131 @@ export const APP_STUDIOS = {
       });
     }
   },
+  "nova-test": {
+    kicker: "TEST PLANS · EXECUTION EVIDENCE · RELEASE READINESS",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onDeleteRecord, onNotify }) {
+      container.innerHTML = `
+        <section class="studio-card" aria-labelledby="proof-release-title">
+          <div class="studio-head">
+            <div><p class="eyebrow">PROOF · RELEASE ASSURANCE</p><h3 id="proof-release-title">Release readiness workspace</h3></div>
+            <span class="badge">Server-backed records</span>
+          </div>
+          <p class="fine">Create test plans, record execution runs, and track defects. Records are private to the signed-in account.</p>
+          <form id="proof-plan-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Test plan title" aria-label="Test plan title">
+            <input name="release" maxlength="100" placeholder="Release / version" aria-label="Release version">
+            <input name="owner" maxlength="100" placeholder="Owner" aria-label="Owner">
+            <button class="primary" type="submit">Create test plan</button>
+          </form>
+          <div id="proof-record-status" class="studio-output" aria-live="polite">Loading saved test plans…</div>
+          <div class="studio-head"><h4>Test plans</h4><span class="badge" id="proof-plan-count">0</span></div>
+          <div id="proof-plan-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Recent executions</h4></div>
+          <div id="proof-run-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Open defects</h4></div>
+          <div id="proof-defect-list" class="studio-pills"></div>
+        </section>`;
+      const status = container.querySelector("#proof-record-status");
+      const plansHost = container.querySelector("#proof-plan-list");
+      const runsHost = container.querySelector("#proof-run-list");
+      const defectsHost = container.querySelector("#proof-defect-list");
+      const count = container.querySelector("#proof-plan-count");
+      let plans = [], runs = [], defects = [];
+      const node = (tag, text, className) => {
+        const el = document.createElement(tag);
+        if (text !== undefined) el.textContent = text;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading saved test plans, executions, and defects…";
+        try {
+          [plans, runs, defects] = await Promise.all([
+            onListRecords("test_plans"), onListRecords("test_runs"), onListRecords("defects")
+          ]);
+          count.textContent = String(plans.length);
+          plansHost.replaceChildren();
+          runsHost.replaceChildren();
+          defectsHost.replaceChildren();
+          if (!plans.length) plansHost.append(node("p", "No test plans yet. Create the first release test plan above.", "fine"));
+          for (const plan of plans) {
+            const card = node("article", undefined, "studio-card");
+            const title = node("strong", plan.title);
+            const detail = node("p", `Release: ${plan.data?.release || "Unassigned"} · Owner: ${plan.data?.owner || "Unassigned"} · Status: ${plan.data?.status || "planned"}`, "fine");
+            const actions = node("div", undefined, "studio-inline-form");
+            const run = node("button", "Record test run", "quiet studio-mini-btn");
+            run.type = "button";
+            run.addEventListener("click", async () => {
+              run.disabled = true;
+              try {
+                await onCreateRecord("test_runs", `Execution: ${plan.title}`, {
+                  plan_id: plan.id, release: plan.data?.release || "", result: "not_run",
+                  status: "draft", executed_at: null
+                });
+                onNotify?.("Execution draft saved. No tests were run by this action.", "success");
+                await refresh();
+              } catch (error) { onNotify?.(`Could not save execution: ${error.message}`, "error"); run.disabled = false; }
+            });
+            const start = node("button", "Mark in progress", "quiet studio-mini-btn");
+            start.type = "button";
+            start.addEventListener("click", async () => {
+              start.disabled = true;
+              try {
+                await onUpdateRecord(plan.id, plan.version, { data: { ...plan.data, status: "in_progress" } });
+                await refresh();
+                onNotify?.("Test plan updated.", "success");
+              } catch (error) { onNotify?.(`Could not update plan: ${error.message}`, "error"); start.disabled = false; }
+            });
+            actions.append(run, start);
+            card.append(title, detail, actions);
+            plansHost.append(card);
+          }
+          if (!runs.length) runsHost.append(node("p", "No execution records yet.", "fine"));
+          for (const item of runs.slice(0, 10)) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Status: ${item.data?.status || "draft"} · Result: ${item.data?.result || "not run"}`, "fine"));
+            runsHost.append(card);
+          }
+          if (!defects.length) defectsHost.append(node("p", "No defects recorded.", "fine"));
+          for (const item of defects.slice(0, 10)) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Severity: ${item.data?.severity || "unrated"} · Status: ${item.data?.status || "open"}`, "fine"));
+            defectsHost.append(card);
+          }
+          status.textContent = "Saved records loaded. Execution drafts do not run tests; connect a test runner to capture verified results.";
+        } catch (error) {
+          status.textContent = `Could not load records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn");
+          retry.type = "button";
+          retry.addEventListener("click", refresh);
+          status.append(" ", retry);
+        }
+      };
+      container.querySelector("#proof-plan-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const title = String(values.get("title") || "").trim();
+        if (!title) return;
+        const submit = form.querySelector("button[type=submit]");
+        submit.disabled = true;
+        try {
+          await onCreateRecord("test_plans", title, {
+            release: String(values.get("release") || "").trim(),
+            owner: String(values.get("owner") || "").trim(),
+            status: "planned", scope: "", created_from: "proof_workspace"
+          });
+          form.reset();
+          await refresh();
+          onNotify?.("Test plan saved to your NOVA account.", "success");
+        } catch (error) { onNotify?.(`Could not save test plan: ${error.message}`, "error"); }
+        finally { submit.disabled = false; }
+      });
+      refresh();
+    }
+  },
   "nova-events": {
     kicker: "EVENT PAGE, RSVPS & GUEST LIST",
     fields: [
