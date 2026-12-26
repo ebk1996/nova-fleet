@@ -242,37 +242,189 @@ export const APP_STUDIOS = {
     }
   },
   "nova-flow": {
-    kicker: "INBOUND TRIGGER → EMAIL OR OUTBOUND WEBHOOK",
+    kicker: "WORKFLOW DEFINITIONS · PAYLOAD VALIDATION · EXCEPTION REGISTER",
     fields: [
-      { name: "trigger_event", label: "Inbound Event", type: "text", placeholder: "POST /hooks/order.paid" },
-      { name: "action_target", label: "Action (Email / Webhook)", type: "text", placeholder: "https://hooks.example.com/notify or ops@team.io" }
+      { name: "trigger_event", label: "Trigger Event", type: "text", placeholder: "lead.created" },
+      { name: "action_target", label: "Destination URL", type: "url", placeholder: "https://hooks.example.com/notify" }
     ],
-    renderExtra(container, { entries, onNotify }) {
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="relay-workflow-title">
           <div class="studio-head">
-            <div><p class="eyebrow">RELAY ROUTE INSPECTOR</p><h3>Payload Dry-Run Simulator</h3></div>
+            <div><p class="eyebrow">RELAY · WORKFLOW CONTROL ROOM</p><h3 id="relay-workflow-title">Workflow registry</h3></div>
+            <span class="badge">Persistent records</span>
           </div>
-          <form id="relay-sim-form" class="studio-inline-form">
-            <input id="relay-event-input" required placeholder='{"event":"lead.created","email":"alex@acme.io"}' aria-label="Sample JSON payload">
-            <button class="quiet" type="submit">Validate Payload</button>
+          <p class="fine">Document event routes, validate sample payloads, and keep an exception log. Saving or validating a route does not activate it or send a webhook.</p>
+          <form id="relay-workflow-form" class="studio-inline-form">
+            <input name="name" maxlength="160" required placeholder="Workflow name" aria-label="Workflow name">
+            <input name="trigger" maxlength="120" required placeholder="Trigger event, e.g. invoice.paid" aria-label="Trigger event">
+            <select name="method" aria-label="HTTP method"><option>POST</option><option>PUT</option><option>PATCH</option></select>
+            <input name="target" type="url" maxlength="1000" required placeholder="https://destination.example/webhook" aria-label="Destination URL">
+            <input name="description" maxlength="500" placeholder="Purpose / owner / notes" aria-label="Workflow notes">
+            <button class="primary" type="submit">Save workflow draft</button>
           </form>
-          <div id="relay-sim-out" class="studio-output">${entries.length} configured workflow rules in workspace.</div>
-        </div>`;
-      container.querySelector("#relay-sim-form")?.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const raw = container.querySelector("#relay-event-input").value;
-        const out = container.querySelector("#relay-sim-out");
+          <div id="relay-record-status" class="studio-output" aria-live="polite">Loading workflow records…</div>
+          <div class="studio-head"><h4>Saved workflows</h4><span class="badge" id="relay-workflow-count">0</span></div>
+          <div id="relay-workflow-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Payload validation</h4></div>
+          <form id="relay-validate-form" class="studio-inline-form">
+            <select name="workflow" id="relay-workflow-select" required aria-label="Workflow to validate"><option value="">Select a workflow</option></select>
+            <textarea name="payload" required rows="4" placeholder='{"event":"lead.created","id":"evt_123"}' aria-label="Sample JSON payload"></textarea>
+            <button class="quiet" type="submit">Validate and save run</button>
+          </form>
+          <div id="relay-validation-status" class="studio-output">Validation checks JSON syntax and records the result. It does not contact the destination.</div>
+          <div class="studio-head"><h4>Recent validation runs</h4></div>
+          <div id="relay-execution-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Exception register</h4></div>
+          <form id="relay-exception-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Exception summary" aria-label="Exception summary">
+            <input name="workflow_id" maxlength="100" placeholder="Related workflow ID (optional)" aria-label="Related workflow ID">
+            <select name="severity" aria-label="Exception severity"><option>low</option><option>medium</option><option>high</option><option>critical</option></select>
+            <button class="quiet" type="submit">Log exception</button>
+          </form>
+          <div id="relay-exception-list" class="studio-pills"></div>
+        </section>`;
+      const status = container.querySelector("#relay-record-status");
+      const workflowHost = container.querySelector("#relay-workflow-list");
+      const executionHost = container.querySelector("#relay-execution-list");
+      const exceptionHost = container.querySelector("#relay-exception-list");
+      const workflowSelect = container.querySelector("#relay-workflow-select");
+      const count = container.querySelector("#relay-workflow-count");
+      let workflows = [], executions = [], exceptions = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading saved workflows, validation runs, and exceptions…";
         try {
-          const parsed = JSON.parse(raw);
-          out.className = "studio-output ok";
-          out.textContent = `Valid JSON payload (${Object.keys(parsed).length} top-level keys). Ready to map to outbound webhook or email action.`;
-          onNotify?.("Webhook payload JSON is valid.", "success");
-        } catch (err) {
-          out.className = "studio-output err";
-          out.textContent = `Invalid JSON: ${err.message}`;
+          [workflows, executions, exceptions] = await Promise.all([
+            onListRecords("workflows"), onListRecords("executions"), onListRecords("exceptions")
+          ]);
+          count.textContent = String(workflows.length);
+          workflowHost.replaceChildren();
+          executionHost.replaceChildren();
+          exceptionHost.replaceChildren();
+          workflowSelect.replaceChildren(node("option", "Select a workflow"));
+          workflowSelect.firstChild.value = "";
+          for (const workflow of workflows) {
+            const option = node("option", workflow.title);
+            option.value = workflow.id;
+            workflowSelect.append(option);
+            const card = node("article", undefined, "studio-card");
+            card.append(
+              node("strong", workflow.title),
+              node("p", `${workflow.data?.method || "POST"} · ${workflow.data?.trigger || "No trigger"} · ${workflow.data?.target || "No destination"}`, "fine"),
+              node("p", `Status: ${workflow.data?.status || "draft"} · ${workflow.data?.description || "No notes"}`, "fine")
+            );
+            if ((workflow.data?.status || "draft") === "draft") {
+              const review = node("button", "Mark reviewed", "quiet studio-mini-btn");
+              review.type = "button";
+              review.addEventListener("click", async () => {
+                review.disabled = true;
+                try {
+                  await onUpdateRecord(workflow.id, workflow.version, { data: { ...workflow.data, status: "reviewed", reviewed_at: new Date().toISOString() } });
+                  await refresh();
+                  onNotify?.("Workflow definition marked reviewed. It is still not active.", "success");
+                } catch (error) { onNotify?.(`Could not update workflow: ${error.message}`, "error"); review.disabled = false; }
+              });
+              card.append(review);
+            }
+            workflowHost.append(card);
+          }
+          if (!workflows.length) workflowHost.append(node("p", "No workflow definitions yet. Save the first draft above.", "fine"));
+          for (const run of executions.slice(0, 10)) {
+            executionHost.append(node("article", ` ${run.title} · ${run.data?.status || "recorded"} · ${run.data?.result || "unknown"} · ${run.data?.created_at || ""}`, "studio-card"));
+          }
+          if (!executions.length) executionHost.append(node("p", "No payload validations recorded yet.", "fine"));
+          for (const item of exceptions.slice(0, 10)) {
+            exceptionHost.append(node("article", `${item.title} · ${item.data?.severity || "unrated"} · ${item.data?.status || "open"}`, "studio-card"));
+          }
+          if (!exceptions.length) exceptionHost.append(node("p", "No exceptions logged.", "fine"));
+          status.textContent = "Saved records loaded. Routes are documentation only until an execution service is configured.";
+        } catch (error) {
+          status.textContent = `Could not load Relay records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn");
+          retry.type = "button";
+          retry.addEventListener("click", refresh);
+          status.append(" ", retry);
         }
+      };
+      container.querySelector("#relay-workflow-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const target = String(values.get("target") || "").trim();
+        let parsed;
+        try {
+          parsed = new URL(target);
+          if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("Use an HTTPS destination without embedded credentials.");
+        } catch (error) { onNotify?.(error.message || "Enter a valid HTTPS destination.", "error"); return; }
+        const button = form.querySelector("button[type=submit]");
+        button.disabled = true;
+        try {
+          await onCreateRecord("workflows", String(values.get("name") || "").trim(), {
+            trigger: String(values.get("trigger") || "").trim(), method: String(values.get("method") || "POST"),
+            target: parsed.toString(), description: String(values.get("description") || "").trim(),
+            status: "draft", enabled: false, created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh();
+          onNotify?.("Workflow draft saved. No webhook was activated or sent.", "success");
+        } catch (error) { onNotify?.(`Could not save workflow: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
       });
+      container.querySelector("#relay-validate-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const workflow = workflows.find((item) => item.id === String(values.get("workflow") || ""));
+        const output = container.querySelector("#relay-validation-status");
+        if (!workflow) { output.textContent = "Choose a saved workflow first."; output.className = "studio-output err"; return; }
+        let payload;
+        try {
+          payload = JSON.parse(String(values.get("payload") || ""));
+          if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Payload must be a JSON object.");
+        } catch (error) {
+          output.textContent = `Invalid payload: ${error.message}`;
+          output.className = "studio-output err";
+          return;
+        }
+        const button = form.querySelector("button[type=submit]");
+        button.disabled = true;
+        try {
+          const result = { valid_json: true, top_level_keys: Object.keys(payload).length, destination_contacted: false, dispatched: false };
+          await onCreateRecord("executions", `Payload validation: ${workflow.title}`, {
+            workflow_id: workflow.id, status: "simulated", result: "valid_json",
+            validation: result, payload, created_at: new Date().toISOString()
+          });
+          output.textContent = `Valid JSON object with ${result.top_level_keys} top-level keys. Validation saved; destination was not contacted.`;
+          output.className = "studio-output ok";
+          await refresh();
+          onNotify?.("Payload validation saved. No external request was made.", "success");
+        } catch (error) { output.textContent = `Could not save validation: ${error.message}`; output.className = "studio-output err"; }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#relay-exception-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]");
+        button.disabled = true;
+        try {
+          await onCreateRecord("exceptions", String(values.get("title") || "").trim(), {
+            workflow_id: String(values.get("workflow_id") || "").trim(),
+            severity: String(values.get("severity") || "low"), status: "open",
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh();
+          onNotify?.("Workflow exception logged.", "success");
+        } catch (error) { onNotify?.(`Could not log exception: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      refresh();
     }
   },
   "nova-sweep": {

@@ -41,6 +41,15 @@ for (const capability of ["test_plans", "test_runs", "defects", "onCreateRecord"
 }
 assert.ok(proofStudio[1].includes("No tests were run"), "Proof must not represent a draft as an executed test.");
 
+
+const relayStudio = studios.match(/"nova-flow": \{([\s\S]*?)\n  \},\n  "nova-sweep"/);
+assert.ok(relayStudio, "Relay must have a dedicated workflow control room.");
+for (const capability of ["workflows", "executions", "exceptions", "onCreateRecord", "onUpdateRecord", "destination_contacted: false", "dispatched: false", "https:"]) {
+  assert.ok(relayStudio[1].includes(capability), `Relay studio must support ${capability}.`);
+}
+assert.ok(relayStudio[1].includes("No webhook was activated or sent"), "Relay must not claim workflow drafts execute.");
+assert.ok(relayStudio[1].includes("destination was not contacted"), "Relay payload validation must not imply dispatch.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);
