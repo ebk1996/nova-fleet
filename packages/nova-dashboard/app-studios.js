@@ -840,19 +840,172 @@ export const APP_STUDIOS = {
     }
   },
   "bidworld-nexus": {
-    kicker: "BID PIPELINE, DEADLINES & SCOPE TRACKING",
+    kicker: "OPPORTUNITY QUALIFICATION · BID REVIEWS · WIN/LOSS INTELLIGENCE",
     fields: [
-      { name: "bid_stage", label: "Bid Stage", type: "select", options: ["Discovered", "Scoped", "Submitted", "Won", "Lost"] },
+      { name: "bid_stage", label: "Bid Stage", type: "select", options: ["Discovered", "Qualified", "In Review", "Submitted", "Won", "Lost", "No Bid"] },
       { name: "bid_value", label: "Estimated Value ($)", type: "text", placeholder: "25000" }
     ],
-    renderExtra(container, { entries }) {
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="bidworld-pipeline-title">
           <div class="studio-head">
-            <div><p class="eyebrow">BIDWORLD PIPELINE</p><h3>Active Opportunities</h3></div>
-            <span class="badge">${entries.length} tracked bids</span>
+            <div><p class="eyebrow">BIDWORLD · COMMERCIAL PIPELINE</p><h3 id="bidworld-pipeline-title">Opportunity command desk</h3></div>
+            <span class="badge">Persistent records</span>
           </div>
-        </div>`;
+          <p class="fine">Qualify opportunities, manage bid decisions, and capture outcomes. Recording a submission does not transmit a bid to a procurement portal.</p>
+          <form id="bidworld-opportunity-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Opportunity / solicitation title" aria-label="Opportunity title">
+            <input name="buyer" maxlength="160" required placeholder="Buyer / contracting organization" aria-label="Buyer">
+            <input name="value" type="number" min="0" max="100000000000" step="0.01" placeholder="Estimated contract value ($)" aria-label="Estimated value">
+            <input name="deadline" type="date" aria-label="Submission deadline">
+            <input name="source_url" type="url" maxlength="1000" placeholder="https://procurement.example/solicitation" aria-label="Solicitation source URL">
+            <button class="primary" type="submit">Add opportunity</button>
+          </form>
+          <div id="bidworld-record-status" class="studio-output" aria-live="polite">Loading opportunities…</div>
+          <div class="studio-head"><h4>Pipeline</h4><span class="badge" id="bidworld-opportunity-count">0</span></div>
+          <div id="bidworld-opportunity-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Bid / no-bid review</h4></div>
+          <form id="bidworld-review-form" class="studio-inline-form">
+            <select name="opportunity_id" id="bidworld-review-select" required aria-label="Opportunity"><option value="">Select opportunity</option></select>
+            <select name="decision" aria-label="Bid decision"><option>Pending</option><option>Bid</option><option>No Bid</option></select>
+            <input name="owner" maxlength="100" placeholder="Decision owner" aria-label="Decision owner">
+            <textarea name="rationale" maxlength="3000" rows="3" required placeholder="Capacity, fit, margin, compliance, and delivery rationale" aria-label="Decision rationale"></textarea>
+            <button class="quiet" type="submit">Save bid review</button>
+          </form>
+          <div id="bidworld-review-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Win / loss outcomes</h4></div>
+          <form id="bidworld-outcome-form" class="studio-inline-form">
+            <select name="opportunity_id" id="bidworld-outcome-select" required aria-label="Opportunity"><option value="">Select opportunity</option></select>
+            <select name="result" aria-label="Outcome"><option>Won</option><option>Lost</option><option>Cancelled</option><option>Withdrawn</option></select>
+            <input name="actual_value" type="number" min="0" max="100000000000" step="0.01" placeholder="Award value ($)" aria-label="Award value">
+            <textarea name="notes" maxlength="3000" rows="2" placeholder="Lessons learned / debrief notes" aria-label="Outcome notes"></textarea>
+            <button class="quiet" type="submit">Record outcome</button>
+          </form>
+          <div id="bidworld-outcome-list" class="studio-pills"></div>
+        </section>`;
+      const status = container.querySelector("#bidworld-record-status");
+      const opportunityHost = container.querySelector("#bidworld-opportunity-list");
+      const reviewHost = container.querySelector("#bidworld-review-list");
+      const outcomeHost = container.querySelector("#bidworld-outcome-list");
+      const reviewSelect = container.querySelector("#bidworld-review-select");
+      const outcomeSelect = container.querySelector("#bidworld-outcome-select");
+      const count = container.querySelector("#bidworld-opportunity-count");
+      let opportunities = [], reviews = [], outcomes = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading pipeline, bid reviews, and outcomes…";
+        try {
+          [opportunities, reviews, outcomes] = await Promise.all([
+            onListRecords("opportunities"), onListRecords("bid_reviews"), onListRecords("outcomes")
+          ]);
+          count.textContent = String(opportunities.length);
+          opportunityHost.replaceChildren(); reviewHost.replaceChildren(); outcomeHost.replaceChildren();
+          for (const select of [reviewSelect, outcomeSelect]) {
+            select.replaceChildren(node("option", "Select opportunity")); select.firstChild.value = "";
+            for (const item of opportunities) {
+              const option = node("option", item.title); option.value = item.id; select.append(option);
+            }
+          }
+          for (const item of opportunities) {
+            const card = node("article", undefined, "studio-card");
+            const value = Number(item.data?.estimated_value || 0);
+            card.append(
+              node("strong", item.title),
+              node("p", `${item.data?.buyer || "Buyer unspecified"} · ${item.data?.stage || "Discovered"} · ${item.data?.deadline || "No deadline"}`, "fine"),
+              node("p", `Estimated value: ${value.toLocaleString("en-US", { style: "currency", currency: "USD" })}`, "fine")
+            );
+            if (item.data?.source_url) {
+              const link = node("a", "Open solicitation source");
+              link.href = item.data.source_url; link.target = "_blank"; link.rel = "noopener noreferrer";
+              card.append(link);
+            }
+            const stages = ["Discovered", "Qualified", "In Review", "Submitted", "Won", "Lost", "No Bid"];
+            const next = node("select");
+            next.setAttribute("aria-label", `Stage for ${item.title}`);
+            for (const stage of stages) { const option = node("option", stage); option.value = stage; next.append(option); }
+            next.value = item.data?.stage || "Discovered";
+            next.addEventListener("change", async () => {
+              next.disabled = true;
+              try {
+                await onUpdateRecord(item.id, item.version, { data: { ...item.data, stage: next.value } });
+                await refresh(); onNotify?.("Opportunity stage updated.", "success");
+              } catch (error) { onNotify?.(`Could not update stage: ${error.message}`, "error"); next.disabled = false; }
+            });
+            card.append(next); opportunityHost.append(card);
+          }
+          if (!opportunities.length) opportunityHost.append(node("p", "No opportunities yet. Add the first solicitation above.", "fine"));
+          for (const item of reviews) reviewHost.append(node("article", `${item.title} · ${item.data?.decision || "Pending"} · Owner: ${item.data?.owner || "Unassigned"} · ${item.data?.rationale || ""}`, "studio-card"));
+          if (!reviews.length) reviewHost.append(node("p", "No bid/no-bid reviews recorded.", "fine"));
+          for (const item of outcomes) outcomeHost.append(node("article", `${item.title} · ${item.data?.result || "Unspecified"} · Award value: ${item.data?.actual_value ?? "Not recorded"} · ${item.data?.notes || ""}`, "studio-card"));
+          if (!outcomes.length) outcomeHost.append(node("p", "No outcomes recorded.", "fine"));
+          status.textContent = "Pipeline records loaded. Stage and outcome changes are operator-entered, not procurement portal confirmations.";
+        } catch (error) {
+          status.textContent = `Could not load BidWorld records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button";
+          retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      container.querySelector("#bidworld-opportunity-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const rawValue = String(values.get("value") || "");
+        const amount = rawValue === "" ? 0 : Number(rawValue);
+        if (!Number.isFinite(amount) || amount < 0 || amount > 100000000000) { onNotify?.("Enter a valid non-negative estimated value.", "error"); return; }
+        const source = String(values.get("source_url") || "").trim();
+        if (source) {
+          try { const url = new URL(source); if (url.protocol !== "https:" || url.username || url.password) throw new Error(); }
+          catch { onNotify?.("Solicitation source must be a valid HTTPS URL without embedded credentials.", "error"); return; }
+        }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("opportunities", String(values.get("title") || "").trim(), {
+            buyer: String(values.get("buyer") || "").trim(), estimated_value: amount,
+            deadline: String(values.get("deadline") || ""), source_url: source,
+            stage: "Discovered", created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Opportunity saved to BidWorld.", "success");
+        } catch (error) { onNotify?.(`Could not save opportunity: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#bidworld-review-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const opportunity = opportunities.find((item) => item.id === String(values.get("opportunity_id") || ""));
+        if (!opportunity) { onNotify?.("Select a saved opportunity.", "error"); return; }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("bid_reviews", `Bid review: ${opportunity.title}`, {
+            opportunity_id: opportunity.id, decision: String(values.get("decision") || "Pending"),
+            owner: String(values.get("owner") || "").trim(), rationale: String(values.get("rationale") || "").trim(),
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Bid/no-bid review saved.", "success");
+        } catch (error) { onNotify?.(`Could not save review: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#bidworld-outcome-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const opportunity = opportunities.find((item) => item.id === String(values.get("opportunity_id") || ""));
+        if (!opportunity) { onNotify?.("Select a saved opportunity.", "error"); return; }
+        const raw = String(values.get("actual_value") || "");
+        const actual = raw === "" ? null : Number(raw);
+        if (actual !== null && (!Number.isFinite(actual) || actual < 0 || actual > 100000000000)) { onNotify?.("Enter a valid award value.", "error"); return; }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("outcomes", `Outcome: ${opportunity.title}`, {
+            opportunity_id: opportunity.id, result: String(values.get("result") || "Won"),
+            actual_value: actual, notes: String(values.get("notes") || "").trim(),
+            recorded_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Opportunity outcome recorded. Verify awards against official buyer records.", "success");
+        } catch (error) { onNotify?.(`Could not save outcome: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      refresh();
     }
   },
   "nova-iq": {
