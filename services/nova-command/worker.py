@@ -583,6 +583,22 @@ class Default(WorkerEntrypoint):
         if path.startswith("/api/v1/bounty/") or path in {"/api/v1/command/tasks", "/api/v1/command/overview", "/api/v1/command/policy/check", "/api/v1/command/learning/run"}:
             denied = await self.require_plan(uid, "pro")
             if denied: return denied
+        # System Intelligence dashboard routes (authenticated user session).
+        if path == "/api/v1/intelligence/pairings" and method == "POST":
+            return await self.intelligence_pairing(request, user)
+        if path == "/api/v1/intelligence/devices" and method == "GET":
+            return await self.intelligence_devices(uid)
+        if path.startswith("/api/v1/intelligence/devices/") and path.endswith("/background") and method == "POST":
+            device_id = path[len("/api/v1/intelligence/devices/"):-len("/background")].strip("/")
+            if device_id and "/" not in device_id:
+                return await self.intelligence_background(request, user, device_id)
+            return json_response({"error":"invalid_device_id"},400)
+        if path == "/api/v1/intelligence/scans" and method == "GET":
+            return await self.intelligence_scans(uid)
+        if path == "/api/v1/intelligence/scans" and method == "POST":
+            return await self.intelligence_queue_scan(request, user)
+        if path == "/api/v1/intelligence/alerts" and method == "GET":
+            return await self.intelligence_alerts(uid)
         if path == "/api/v1/billing/checkout" and method == "POST":
             return await self.create_checkout(request, user)
         if path == "/api/v1/billing/portal" and method == "POST":
