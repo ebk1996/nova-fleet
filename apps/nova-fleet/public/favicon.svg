@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <defs><linearGradient id="n" x1="7" y1="25" x2="26" y2="7" gradientUnits="userSpaceOnUse"><stop stop-color="#72F0D1"/><stop offset="1" stop-color="#8A9BFF"/></linearGradient></defs>
-  <path d="M8 24V8l16 16V8" stroke="url(#n)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M5.5 17.5c2.8-2.2 5.6-3.1 8.3-2.6" stroke="#D8FFF6" stroke-width="1.25" stroke-linecap="round" opacity=".86"/>
-  <circle cx="24" cy="8" r="2.2" fill="#D8FFF6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="17" fill="#080D1A"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="16.25" fill="none" stroke="#294A86" stroke-opacity=".75" stroke-width="1.5"/>
+  <defs><linearGradient id="g" x1="10" y1="54" x2="54" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#16D9F5"/><stop offset=".52" stop-color="#397BFF"/><stop offset="1" stop-color="#A855F7"/></linearGradient></defs>
+  <path d="M10 47.8V16.6c0-5.8 7.2-8.4 11-3.9L43 41.2V16.3c0-5.6 8.5-5.6 8.5 0v31.2c0 5.8-7.1 8.3-10.9 3.9L18.5 22.7v25.1c0 5.6-8.5 5.6-8.5 0Z" fill="url(#g)"/>
 </svg>
