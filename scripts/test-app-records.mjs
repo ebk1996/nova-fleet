@@ -93,6 +93,14 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
 
+const commonStudio = studios.match(/"nova-hub": \{([\s\S]*?)\n  \},\n  "nova-cloud"/);
+assert.ok(commonStudio, "Common must have a dedicated team service and communications workspace.");
+for (const capability of ["requests", "announcements", "content", "onCreateRecord", "onUpdateRecord", "priority", "audience", "reviewer", "ready_for_publication"]) {
+  assert.ok(commonStudio[1].includes(capability), \`Common studio must support \${capability}.\`);
+}
+assert.ok(commonStudio[1].includes("no external message or content was published"), "Common must distinguish approval records from external publication.");
+assert.ok(worker.includes('"nova-hub": {"requests", "announcements", "content"}'), "Common record types must remain registered.");
+
 const atlasStudio = studios.match(/"nova-graph": \{([\s\S]*?)\n  \},\n  "nova-identity"/);
 assert.ok(atlasStudio, "Atlas must have a dedicated data catalog and lineage workspace.");
 for (const capability of ["entities", "relationships", "lineage", "onCreateRecord", "onUpdateRecord", "from_id", "destination_id", "transformation"]) {
