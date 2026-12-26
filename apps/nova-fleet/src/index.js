@@ -143,10 +143,16 @@ export default {
           }
     }
 
+    // Serve the Launchpad and app dashboards from the configured Workers Assets binding.
+    // This must be the fallback after API/health/contact routes, otherwise every
+    // browser page request is answered with the scaffold JSON below.
+    if (env.ASSETS && typeof env.ASSETS.fetch === "function") {
+      return env.ASSETS.fetch(request);
+    }
+
     return Response.json({
-      name: "NovaFleet",
-      status: "scaffold",
-      health: "/health"
-    });
+      error: "static_assets_unavailable",
+      message: "The Launchpad static assets binding is not configured."
+    }, { status: 503 });
   }
 };
