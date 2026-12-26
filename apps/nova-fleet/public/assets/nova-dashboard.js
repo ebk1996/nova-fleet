@@ -34,6 +34,15 @@
   byId("product-title").textContent = `${appName} workspace`;
   byId("product-category").textContent = app.category || "NOVA WORKSPACE";
   byId("product-description").textContent = app.description || app.tagline || "A private workspace for your team.";
+  if (slug === "nova-fleet" && !byId("system-intelligence-link")) {
+    const link = document.createElement("a");
+    link.id = "system-intelligence-link";
+    link.href = "/intelligence/";
+    link.className = "primary";
+    link.textContent = "Open System Intelligence";
+    link.style.cssText = "display:inline-flex;margin-top:14px;padding:10px 16px;border-radius:7px;text-decoration:none;font-weight:700";
+    byId("product-description").insertAdjacentElement("afterend", link);
+  }
   byId("nova-cycle-panel").hidden = slug !== "nova-fleet" && slug !== "nova-code";
   let plans = null, billingReady = false;
   const PENDING = "nova-pending-plan";
@@ -265,6 +274,27 @@
         }];
         await saveWorkspace(next);
       },
+      onListRecords: async (type) => {
+        const params = new URLSearchParams({ type, limit: "50" });
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records?${params}`);
+        return result.records || [];
+      },
+      onCreateRecord: async (type, title, data) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records`, {
+          method: "POST", body: JSON.stringify({ type, title, data })
+        });
+        return result.record;
+      },
+      onUpdateRecord: async (recordId, version, changes) => {
+        const result = await api(`/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`, {
+          method: "PATCH", body: JSON.stringify({ version, ...changes })
+        });
+        return result.record;
+      },
+      onDeleteRecord: async (recordId, version) => api(
+        `/apps/${encodeURIComponent(slug)}/records/${encodeURIComponent(recordId)}`,
+        { method: "DELETE", body: JSON.stringify({ version }) }
+      ),
       onNotify: (msg, kind = "") => notice(msg, kind)
     });
   }
@@ -760,11 +790,10 @@
     panel.innerHTML = `
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
         <div>
-          <h2 style="margin:0;font-size:1.1rem;"><a href="https://code.novacode.win/ai-studio/" style="color:inherit;text-decoration:none;">${appSlug} Studio &amp; Workflow Queue ↗</a></h2>
-          <p style="margin:4px 0 0;font-size:.875rem;color:#94a3b8;">Create, filter, and advance Launchpad workflow items here, or open <a href="https://code.novacode.win/ai-studio/" style="color:#93c5fd;">Syntax AI Studio</a> for paired-device local AI engineering tasks.</p>
+          <h2 style="margin:0;font-size:1.1rem;">${appSlug} Studio & Workflow Queue</h2>
+          <p style="margin:4px 0 0;font-size:.875rem;color:#94a3b8;">Create, filter, and advance active operational tasks for ${appSlug}.</p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <a href="https://code.novacode.win/ai-studio/" style="display:inline-block;padding:6px 10px;border:1px solid #475569;border-radius:8px;color:#bfdbfe;text-decoration:none;font-size:.85rem;" aria-label="Open Syntax AI Studio">Open AI Studio ↗</a>
+        <div style="display:flex;gap:8px;align-items:center;">
           <select id="nova-studio-filter" style="padding:6px 10px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;">
             <option value="all">All statuses</option>
             <option value="queued">Queued</option>

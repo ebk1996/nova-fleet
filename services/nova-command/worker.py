@@ -445,53 +445,92 @@ class Default(WorkerEntrypoint):
             return json_response({"error": "billing_webhook_not_configured"}, 503)
         signature = request.headers.get("stripe-signature") or ""
         raw = await request.text()
-        if len(raw) > 1_000_000 or not verify_stripe_signature(raw, signature, settings["webhook_secret"]):
+        if len(raw.encode("utf-8")) > 1_000_000 or not verify_stripe_signature(raw, signature, settings["webhook_secret"]):
             return json_response({"error": "invalid_webhook_signature"}, 400)
         try:
             event = json.loads(raw)
-            event_id = str(event.get("id", "")); event_type = str(event.get("type", "")); created = int(event.get("created", 0))
+            event_id = str(event.get("id", ""))
+            event_type = str(event.get("type", ""))
+            created = int(event.get("created", 0))
             if not event_id.startswith("evt_") or not event_type or created <= 0:
                 return json_response({"error": "invalid_webhook_event"}, 400)
-            now = now_text()
-            await self.db_run("INSERT OR IGNORE INTO billing_webhook_events(event_id,event_type,event_created,status,received_at,updated_at) VALUES(?,?,?,?,?,?)", event_id,event_type,created,"processing",now,now)
-            previous = await self.db_first("SELECT status FROM billing_webhook_events WHERE event_id=?",event_id)
-            if previous and previous["status"] == "processed":
+
+            claim_at = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+            stale_before = datetime.fromtimestamp(time.time() - 300, timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+            claim = await self.db_first(
+                "INSERT INTO billing_webhook_events(event_id,event_type,event_created,status,received_at,updated_at) "
+                "VALUES(?,?,?,'processing',?,?) "
+                "ON CONFLICT(event_id) DO UPDATE SET status='processing',updated_at=excluded.updated_at "
+                "WHERE billing_webhook_events.status='failed' "
+                "OR (billing_webhook_events.status='processing' AND billing_webhook_events.updated_at < ?) "
+                "RETURNING event_id",
+                event_id, event_type, created, claim_at, claim_at, stale_before,
+            )
+            if not claim:
                 return json_response({"received": True, "duplicate": True})
+
+            now = now_text()
             obj = (event.get("data") or {}).get("object") or {}
             sub_id = ""
             if event_type.startswith("customer.subscription."):
                 sub_id = str(obj.get("id", ""))
             elif event_type in {"checkout.session.completed", "checkout.session.async_payment_succeeded"}:
-                payment_status = obj.get("payment_status")
-                if payment_status == "paid" or obj.get("status") == "complete":
+                if obj.get("payment_status") == "paid" or obj.get("status") == "complete":
                     sub_id = str(obj.get("subscription", ""))
             elif event_type in {"invoice.paid", "invoice.payment_failed"}:
                 parent = (obj.get("parent") or {}).get("subscription_details") or {}
                 sub_id = str(parent.get("subscription") or obj.get("subscription") or "")
+
             if sub_id.startswith("sub_"):
                 subscription = await self.stripe_request("GET", "/subscriptions/" + sub_id)
                 customer_id = subscription.get("customer", "")
-                if isinstance(customer_id, dict): customer_id = customer_id.get("id", "")
-                customer = await self.db_first("SELECT user_id FROM billing_customers WHERE stripe_customer_id=?", customer_id)
+                if isinstance(customer_id, dict):
+                    customer_id = customer_id.get("id", "")
+                customer = await self.db_first(
+                    "SELECT user_id FROM billing_customers WHERE stripe_customer_id=?", customer_id
+                )
                 items = ((subscription.get("items") or {}).get("data") or [])
                 price = ((items[0].get("price") or {}).get("id", "") if items else "")
                 plan = "basic" if price == settings["basic_price"] else "pro" if price == settings["pro_price"] else ""
                 if customer and plan:
                     period_end = period_end_of(subscription)
-                    await self.db_run("INSERT INTO billing_subscriptions(stripe_subscription_id,user_id,stripe_customer_id,product_id,plan,status,current_period_end,cancel_at_period_end,last_event_created,updated_at) VALUES(?,?,?,'nova-suite',?,?,NULLIF(?,0),?,?,?) ON CONFLICT(stripe_subscription_id) DO UPDATE SET user_id=excluded.user_id,stripe_customer_id=excluded.stripe_customer_id,product_id=excluded.product_id,plan=excluded.plan,status=excluded.status,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,last_event_created=excluded.last_event_created,updated_at=excluded.updated_at WHERE excluded.last_event_created>=billing_subscriptions.last_event_created",
-                        sub_id,customer["user_id"],customer_id,plan,subscription.get("status","incomplete"),period_end,int(bool(subscription.get("cancel_at_period_end"))),created,now)
+                    await self.db_run(
+                        "INSERT INTO billing_subscriptions(stripe_subscription_id,user_id,stripe_customer_id,product_id,plan,status,current_period_end,cancel_at_period_end,last_event_created,updated_at) "
+                        "VALUES(?,?,?,'nova-suite',?,?,NULLIF(?,0),?,?,?) "
+                        "ON CONFLICT(stripe_subscription_id) DO UPDATE SET "
+                        "user_id=excluded.user_id,stripe_customer_id=excluded.stripe_customer_id,product_id=excluded.product_id,"
+                        "plan=excluded.plan,status=excluded.status,current_period_end=excluded.current_period_end,"
+                        "cancel_at_period_end=excluded.cancel_at_period_end,last_event_created=excluded.last_event_created,"
+                        "updated_at=excluded.updated_at WHERE excluded.last_event_created>=billing_subscriptions.last_event_created",
+                        sub_id, customer["user_id"], customer_id, plan,
+                        subscription.get("status", "incomplete"), period_end,
+                        int(bool(subscription.get("cancel_at_period_end"))), created, now,
+                    )
             elif event_type in {"charge.dispute.created", "charge.refunded", "radar.early_fraud_warning.created"}:
                 customer_id = obj.get("customer", "")
-                if isinstance(customer_id, dict): customer_id = customer_id.get("id", "")
+                if isinstance(customer_id, dict):
+                    customer_id = customer_id.get("id", "")
                 if customer_id:
-                    await self.db_run("UPDATE billing_subscriptions SET risk_review_required=1,updated_at=? WHERE stripe_customer_id=?",now,customer_id)
-            await self.db_run("UPDATE billing_webhook_events SET status='processed',updated_at=? WHERE event_id=?",now,event_id)
+                    await self.db_run(
+                        "UPDATE billing_subscriptions SET risk_review_required=1,updated_at=? WHERE stripe_customer_id=?",
+                        now, customer_id,
+                    )
+
+            await self.db_run(
+                "UPDATE billing_webhook_events SET status='processed',updated_at=? "
+                "WHERE event_id=? AND status='processing' AND updated_at=?",
+                now, event_id, claim_at,
+            )
             return json_response({"received": True, "duplicate": False})
         except Exception as exc:
-            if "event_id" in locals():
-                await self.db_run("UPDATE billing_webhook_events SET status='failed',updated_at=? WHERE event_id=?",now_text(),event_id)
-            print(json.dumps({"event":"billing_webhook_failed","error":type(exc).__name__}))
-            return json_response({"error":"webhook_processing_failed"},500)
+            if "event_id" in locals() and "claim_at" in locals():
+                await self.db_run(
+                    "UPDATE billing_webhook_events SET status='failed',updated_at=? "
+                    "WHERE event_id=? AND status='processing' AND updated_at=?",
+                    now_text(), event_id, claim_at,
+                )
+            print(json.dumps({"event": "billing_webhook_failed", "error": type(exc).__name__}))
+            return json_response({"error": "webhook_processing_failed"}, 500)
 
     async def auth_register(self, request):
         if not self.origin_allowed(request):
@@ -602,7 +641,7 @@ class Default(WorkerEntrypoint):
         if denied:
             return denied
         uid = user["user_id"]
-        if self.paid_dashboard_required() and (path.startswith("/api/v1/workspaces") or path == "/api/v1/apps"):
+        if self.paid_dashboard_required() and (path.startswith("/api/v1/workspaces") or path == "/api/v1/apps" or (path.startswith("/api/v1/apps/") and "/records" in path)):
             denied = await self.require_plan(uid, "basic")
             if denied: return denied
         if path.startswith("/api/v1/backups"):
@@ -1034,8 +1073,8 @@ class Default(WorkerEntrypoint):
         await self.audit(user["user_id"], "app_record.created", record_id, {"app_id":app_id,"type":record_type})
         row = await self.db_first(
             "SELECT record_id,app_id,record_type,title,data_json,version,created_at,updated_at "
-            "FROM app_records WHERE record_id=? AND user_id=?",
-            record_id, user["user_id"],
+            "FROM app_records WHERE record_id=? AND user_id=? AND app_id=?",
+            record_id, user["user_id"], app_id,
         )
         return json_response({"record":self.app_record_view(row)},201)
 
@@ -1073,13 +1112,13 @@ class Default(WorkerEntrypoint):
         )
         changes = int(getattr(getattr(result, "meta", None), "changes", 0) or 0)
         if changes != 1:
-            latest = await self.db_first("SELECT version FROM app_records WHERE record_id=? AND user_id=?", record_id, user["user_id"])
+            latest = await self.db_first("SELECT version FROM app_records WHERE record_id=? AND user_id=? AND app_id=?", record_id, user["user_id"], app_id)
             return json_response({"error":"record_version_conflict","current_version":int(latest["version"]) if latest else None},409)
         await self.audit(user["user_id"], "app_record.updated", record_id, {"app_id":app_id,"version":expected_version+1})
         row = await self.db_first(
             "SELECT record_id,app_id,record_type,title,data_json,version,created_at,updated_at "
-            "FROM app_records WHERE record_id=? AND user_id=?",
-            record_id, user["user_id"],
+            "FROM app_records WHERE record_id=? AND user_id=? AND app_id=?",
+            record_id, user["user_id"], app_id,
         )
         return json_response({"record":self.app_record_view(row)})
 
