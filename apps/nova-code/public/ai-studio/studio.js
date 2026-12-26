@@ -276,7 +276,7 @@
   });
 
   // Shared engineering task queue. All requests use the NOVA session cookie; the paired agent uses its device token.
-  const engineeringApi = "/api/v1/engineering";
+  const engineeringApi = "/api/v1";
   let pairedDevices = [];
   async function engineeringRequest(path, options = {}) {
     const response = await fetch(engineeringApi + path, { credentials: "include", cache: "no-store", ...options,
@@ -295,7 +295,7 @@
   }
   async function loadTaskDevices() {
     try {
-      const data = await engineeringRequest("/../v1/intelligence/devices");
+      const data = await engineeringRequest("/intelligence/devices");
       pairedDevices = data.devices || [];
       const select = $("task-device");
       select.innerHTML = "";
@@ -324,14 +324,14 @@
       if (task.error) { const error = document.createElement("p"); error.className = "task-error"; error.textContent = task.error; card.append(error); }
       if (["queued","leased"].includes(task.status)) {
         const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "quiet"; cancel.textContent = "Cancel";
-        cancel.addEventListener("click", async () => { cancel.disabled = true; try { await engineeringRequest("/tasks/" + encodeURIComponent(task.task_id), { method: "DELETE" }); await refreshTasks(); } catch (e) { $("task-status").textContent = e.message; cancel.disabled = false; } });
+        cancel.addEventListener("click", async () => { cancel.disabled = true; try { await engineeringRequest("/engineering/tasks/" + encodeURIComponent(task.task_id), { method: "DELETE" }); await refreshTasks(); } catch (e) { $("task-status").textContent = e.message; cancel.disabled = false; } });
         card.append(cancel);
       }
       list.append(card);
     });
   }
   async function refreshTasks() {
-    try { const data = await engineeringRequest("/tasks"); renderTasks(data.tasks || []); }
+    try { const data = await engineeringRequest("/engineering/tasks"); renderTasks(data.tasks || []); }
     catch (error) { $("task-list").textContent = "Queue unavailable: " + error.message; }
   }
   $("task-form").addEventListener("submit", async (event) => {
@@ -340,7 +340,7 @@
     if (!device_id || !model || !prompt) return;
     $("queue-task").disabled = true; $("task-status").textContent = "Submitting task…";
     try {
-      await engineeringRequest("/tasks", { method: "POST", body: JSON.stringify({ device_id, model, prompt }) });
+      await engineeringRequest("/engineering/tasks", { method: "POST", body: JSON.stringify({ device_id, model, prompt }) });
       $("task-prompt").value = ""; $("task-status").textContent = "Task added to the shared queue."; await refreshTasks();
     } catch (error) { $("task-status").textContent = error.message; }
     finally { syncTaskModels(); }
