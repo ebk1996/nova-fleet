@@ -765,7 +765,7 @@ class Default(WorkerEntrypoint):
         now = int(time.time())
         await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",now,device["device_id"])
         await self.db_run("UPDATE engineering_tasks SET status='queued',device_id=NULL,lease_expires_at=NULL,updated_at=? WHERE device_id=? AND status='leased' AND lease_expires_at<?",now_text(),device["device_id"],now)
-        row = await self.db_first("SELECT task_id,model,prompt FROM engineering_tasks WHERE user_id=? AND (device_id=? OR device_id IS NULL) AND status='queued' ORDER BY created_at LIMIT 1",device["user_id"],device["device_id"])
+        row = await self.db_first("SELECT task_id,model,prompt FROM engineering_tasks WHERE user_id=? AND target_device_id=? AND status='queued' ORDER BY created_at LIMIT 1",device["user_id"],device["device_id"])
         if not row:
             return json_response({"tasks":[]})
         leased = await self.db_first("UPDATE engineering_tasks SET status='leased',device_id=?,lease_expires_at=?,attempts=attempts+1,updated_at=? WHERE task_id=? AND status='queued' RETURNING task_id,model,prompt,attempts",device["device_id"],now+300,now_text(),row["task_id"])
@@ -810,7 +810,7 @@ class Default(WorkerEntrypoint):
         if int(count["count"])>=20:
             return json_response({"error":"active_task_limit_reached"},429)
         task_id = str(uuid.uuid4()); now = now_text()
-        await self.db_run("INSERT INTO engineering_tasks(task_id,user_id,device_id,model,prompt,status,created_at,updated_at) VALUES(?,?,NULL,?,?,'queued',?,?)",task_id,user["user_id"],model,prompt,now,now)
+        await self.db_run("INSERT INTO engineering_tasks(task_id,user_id,target_device_id,model,prompt,status,created_at,updated_at) VALUES(?,?,?,?,?,'queued',?,?)",task_id,user["user_id"],device_id,model,prompt,now,now)
         await self.db_run("INSERT INTO engineering_task_events(event_id,task_id,user_id,event_type,detail,created_at) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),task_id,user["user_id"],"queued",device_id,now)
         await self.audit(user["user_id"],"engineering.task.queued",task_id,{"device_id":device_id,"model":model})
         return json_response({"task":{"taskId":task_id,"status":"queued","model":model,"createdAt":now}},202)
