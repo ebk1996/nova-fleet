@@ -674,7 +674,7 @@ export function getAppStudioConfig(slug) {
     root.prepend(mount);
   }
 
-  if (document.body?.dataset?.appSlug === "nova-forge" || window.NOVA_APP?.slug === "nova-forge" || window.location.pathname.includes("nova-forge")) {
+  if (false && (document.body?.dataset?.appSlug === "nova-forge" || window.NOVA_APP?.slug === "nova-forge" || window.location.pathname.includes("nova-forge"))) {
     const targetRoot = document.querySelector("#app") || document.querySelector("main") || document.body;
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", () => mountFoundryAdvancedStudio(targetRoot));
@@ -798,7 +798,7 @@ export function getAppStudioConfig(slug) {
           </div>
           <div class="fxp-hero-cta">
             <button type="button" class="primary" id="fxp-ping">Run /health Check</button>
-            <button type="button" class="quiet" id="fxp-snap-now">Backup App State</button>
+            <button type="button" class="quiet" id="fxp-snap-now">Snapshot browser data</button>
             <button type="button" class="quiet" id="fxp-export">Export JSON</button>
           </div>
         </header>
@@ -863,19 +863,19 @@ export function getAppStudioConfig(slug) {
             <input name="project" placeholder="Build target name" required>
             <select name="channel"><option>canary</option><option>staging</option><option>release</option></select>
             <input name="ref" placeholder="Commit / tag">
-            <button type="submit" class="primary">Trigger Build</button>
+            <button type="submit" class="primary">Save local build draft</button>
           </form>
           <div class="fxp-cards">${blds.map((b) => `
             <article class="fxp-card">
               <div><div class="fxp-card-title-row"><strong>${b.project}</strong><span class="badge">${b.status}</span><span class="fxp-meta-tag">${b.channel} · ${b.dur}</span></div><p class="fine">Ref: <code>${b.ref || "HEAD"}</code></p></div>
-              <div class="fxp-card-actions"><button type="button" class="quiet" data-shipbld="${b.id}">Stage Release</button></div>
+              <div class="fxp-card-actions"><button type="button" class="quiet" data-shipbld="${b.id}">Create release-note draft</button></div>
             </article>`).join("")}</div>`;
         body.querySelector("#fxp-bld-form")?.addEventListener("submit", (e) => {
           e.preventDefault();
           const fd = new FormData(e.currentTarget);
           const project = String(fd.get("project") || "").trim();
           if (!project) return;
-          st.builds.unshift({ id: `b-${Date.now()}`, project, channel: String(fd.get("channel") || "canary"), status: "Passing", ref: String(fd.get("ref") || "HEAD").trim(), dur: "11s" });
+          st.builds.unshift({ id: `b-${Date.now()}`, project, channel: String(fd.get("channel") || "canary"), status: "Draft · not run", ref: String(fd.get("ref") || "HEAD").trim(), dur: "not run" });
           saveState(st); render();
         });
         body.querySelectorAll("[data-shipbld]").forEach((b) => b.addEventListener("click", () => {
@@ -890,7 +890,7 @@ export function getAppStudioConfig(slug) {
             <select name="app">${appOpts}</select>
             <input name="label" placeholder="Snapshot label (e.g. pre-release)">
             <input name="ver" placeholder="Optional release tag (e.g. v1.3.0)">
-            <button type="submit" class="primary">Save App Backup</button>
+            <button type="submit" class="primary">Save browser snapshot</button>
           </form>
           <div class="fxp-cards">${snaps.length ? snaps.map((s) => `
             <article class="fxp-card">
@@ -932,7 +932,7 @@ export function getAppStudioConfig(slug) {
   }
 
   const slug = document.body?.dataset?.appSlug || window.NOVA_APP?.slug || "";
-  if (slug === "nova-forge" || /nova-forge|foundry/i.test(window.location.pathname + " " + document.title)) {
+  if (false && (slug === "nova-forge" || /nova-forge|foundry/i.test(window.location.pathname + " " + document.title))) {
     const host = document.querySelector("#app") || document.querySelector("main") || document.body;
     const start = () => { mountFoundry(host); pingHealth().then((h) => { const s = loadState(); s.health = h; saveState(s); }); };
     document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
@@ -951,7 +951,7 @@ export function getAppStudioConfig(slug) {
     localStorage.setItem(BKEY, JSON.stringify(next));
   };
   const restoreSnap = (id) => { const s = snaps().find((x) => x.id === id); if (!s?.data) return; Object.entries(s.data).forEach(([k, v]) => typeof v === "string" && localStorage.setItem(k, v)); };
-  const ping = async () => { const t = performance.now(); for (const u of ["/health", "/api/health"]) { try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) { const j = await r.json().catch(() => ({})); return { ok: j.ok ?? true, app: j.app || "nova-forge", version: j.version || "1.0.0", ms: Math.max(1, Math.round(performance.now() - t)) }; } } catch {} } return { ok: false, app: "nova-forge", version: "unknown", ms: Math.max(1, Math.round(performance.now() - t)) }; };
+  const ping = async () => { const t = performance.now(); for (const u of ["/health", "/api/health"]) { try { const r = await fetch(u, { cache: "no-store" }); if (r.ok) { const j = await r.json().catch(() => ({})); return { ok: j.ok === true, app: j.app || "nova-forge", version: j.version || "unknown", ms: Math.max(1, Math.round(performance.now() - t)) }; } } catch {} } return { ok: false, app: "nova-forge", version: "unknown", ms: Math.max(1, Math.round(performance.now() - t)) }; };
   function mount(host) {
     if (!host || host.dataset.fxp === "1") return; host.dataset.fxp = "1";
     let st = load(); const el = document.createElement("section"); el.id = "foundry-epic-workshop"; el.className = "panel fxp-box";
@@ -960,11 +960,11 @@ export function getAppStudioConfig(slug) {
       const q = st.q.toLowerCase(), bk = snaps();
       const ps = st.projects.filter((p) => !q || `${p.name} ${p.stage} ${p.owner}`.toLowerCase().includes(q));
       const bs = st.builds.filter((b) => !q || `${b.project} ${b.channel} ${b.status}`.toLowerCase().includes(q));
-      el.innerHTML = `<div class="fxp-top"><div><span class="badge">NOVA / NOVA-FORGE</span> <span class="fxp-live">${st.health.ok ? `Endpoint responded · ${st.health.ms}ms` : "Endpoint status not verified · run a health check"}</span><h2>Make your next idea real.</h2><p class="fine">01 Shape project · 02 Follow builds · 03 Prepare review handoff</p></div><div class="fxp-row"><button type="button" class="primary" id="fxp-ping">Ping /health</button><button type="button" class="quiet" id="fxp-snap">Backup App</button></div></div>` +
-        `<p class="fine">Projects and build rows are local drafts. They are not synchronized with GitHub Actions or production deployments.</p><div class="fxp-row"><button type="button" class="fxp-tab ${st.tab==="projects"?"on":""}" data-t="projects">◈ Projects (${st.projects.length})</button><button type="button" class="fxp-tab ${st.tab==="builds"?"on":""}" data-t="builds">⌘ Builds (${st.builds.length})</button><button type="button" class="fxp-tab ${st.tab==="ship"?"on":""}" data-t="ship">✳ Ship & Backups (${bk.length})</button><button type="button" class="fxp-tab ${st.tab==="eco"?"on":""}" data-t="eco">Ecosystem (16)</button><input type="search" id="fxp-q" placeholder="Filter..." value="${st.q}"></div>` +
+      el.innerHTML = `<div class="fxp-top"><div><span class="badge">NOVA / NOVA-FORGE</span> <span class="fxp-live">${st.health.ok ? `Endpoint responded · ${st.health.ms}ms` : "Endpoint status not verified · run a health check"}</span><h2>Make your next idea real.</h2><p class="fine">Local planning only · no CI/CD execution or production deployment</p></div><div class="fxp-row"><button type="button" class="primary" id="fxp-ping">Ping /health</button><button type="button" class="quiet" id="fxp-snap">Backup App</button></div></div>` +
+        `<p class="fine">Projects and build rows are local drafts. They are not synchronized with GitHub Actions or production deployments.</p><p class="fine">Projects and build rows are browser-local drafts. A “build” record does not run a build, and a release note does not deploy software.</p><div class="fxp-row"><button type="button" class="fxp-tab ${st.tab==="projects"?"on":""}" data-t="projects">◈ Projects (${st.projects.length})</button><button type="button" class="fxp-tab ${st.tab==="builds"?"on":""}" data-t="builds">⌘ Builds (${st.builds.length})</button><button type="button" class="fxp-tab ${st.tab==="ship"?"on":""}" data-t="ship">✳ Ship & Backups (${bk.length})</button><button type="button" class="fxp-tab ${st.tab==="eco"?"on":""}" data-t="eco">Ecosystem (16)</button><input type="search" id="fxp-q" placeholder="Filter..." value="${st.q}"></div>` +
         (st.tab === "projects" ? `<form id="fxp-pf" class="fxp-grid"><input name="name" placeholder="Project name" required><select name="owner">${opts}</select><select name="stage"><option>01 · Shape</option><option>02 · Builds</option><option>03 · Handoff</option></select><button class="primary">Add</button></form>` + ps.map((p) => `<div class="fxp-item"><div><strong>${p.name}</strong> <span class="badge">${p.stage}</span> <span class="fine">${p.owner}</span></div><div class="fxp-row"><button type="button" class="quiet" data-qb="${p.id}">Build</button><button type="button" class="quiet" data-dp="${p.id}">Del</button></div></div>`).join("") :
          st.tab === "builds" ? `<form id="fxp-bf" class="fxp-grid"><input name="project" placeholder="Target name" required><select name="channel"><option>canary</option><option>staging</option><option>release</option></select><input name="ref" placeholder="Commit/tag"><button class="primary">Run</button></form>` + bs.map((b) => `<div class="fxp-item"><div><strong>${b.project}</strong> <span class="badge">${b.status}</span> <span class="fine">${b.channel} · ${b.ref||"HEAD"}</span></div></div>`).join("") :
-         st.tab === "ship" ? `<form id="fxp-sf" class="fxp-grid"><select name="app">${opts}</select><input name="label" placeholder="Backup note"><button class="primary">Save Backup</button></form><code>${JSON.stringify({ok:st.health.ok,app:st.health.app,version:st.health.version})}</code>` + bk.map((s) => `<div class="fxp-item"><div><strong>${s.app}</strong> — ${s.label} <span class="fine">(${s.at})</span></div><button type="button" class="quiet" data-rs="${s.id}">Restore</button></div>`).join("") :
+         st.tab === "ship" ? `<form id="fxp-sf" class="fxp-grid"><select name="app">${opts}</select><input name="label" placeholder="Backup note"><button class="primary">Save Backup</button></form><code>${JSON.stringify({ok:st.health.ok,app:st.health.app,version:st.health.version})}</code>` + bk.map((s) => `<div class="fxp-item"><div><strong>${s.app}</strong> — ${s.label} <span class="fine">(${s.at})</span></div><button type="button" class="quiet" data-rs="${s.id}">Restore browser data</button></div>`).join("") :
          `<div class="fxp-eco">${APPS.map(([s,n]) => `<a class="fxp-card" href="/${s}/dashboard/"><strong>${n}</strong><span class="fine">${s}</span></a>`).join("")}</div>`);
       el.querySelectorAll("[data-t]").forEach((b) => b.onclick = () => { st.tab = b.dataset.t; save(st); render(); });
       el.querySelector("#fxp-q").oninput = (e) => { st.q = e.target.value; save(st); render(); };
