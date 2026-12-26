@@ -1,33 +1,34 @@
 # NOVA app records API
 
-The app records API provides durable, authenticated operational records for each NOVA product. It is the first server-backed workflow data primitive; it does not claim that every product UI has been connected to it yet.
+The app records API provides durable, authenticated operational records for all 16 NOVA products. Each product has a dedicated dashboard workflow backed by the shared records API.
 
 ## Ownership and limits
 
 - Every read, update, and delete is scoped to the authenticated user and app ID.
 - The app ID and record type must match the server-side registry.
 - Record titles are limited to 160 characters; JSON data is limited to 32 KiB.
+- Raw request bodies are limited to 64 KiB before JSON parsing.
 - List responses are limited to 100 records.
 - Updates and deletes require the current record version. Stale writes return HTTP 409.
 - Mutations require a trusted NOVA origin and are added to the existing audit log.
-- Data remains user-owned for now. Organization/team sharing is a separate migration and is not implied by this API.
+- Data remains user-owned for now. Organization/team sharing, delegated roles, and shared tenant workspaces are not implemented by this API.
 
 ## Supported record types
 
 | Product | Record types |
 |---|---|
 | Orbit | outcomes, milestones, blockers |
-| Cloudhaven | assets, renewals, maintenance |
+| Cloudhaven | assets, renewals, maintenance, incidents |
 | Relay | workflows, executions, exceptions |
-| Obsidian | assets, licenses, renewals |
+| Obsidian | assets, licenses, renewals, custody_reviews, disposals |
 | Persona | access_reviews, access_requests, exceptions |
-| Ledger | procedures, revisions, acknowledgements |
+| Ledger | invoices, expenses, reconciliations |
 | Proof | test_plans, test_runs, defects |
 | Foundry | releases, artifacts, approvals |
 | Launchpad | services, incidents, changes |
 | Syntax | work_items, pull_requests, decisions |
 | Sentinel | findings, remediations, exceptions |
-| Prism | sources, decisions, scenarios |
+| Prism | sources, syntheses, decisions, scenarios |
 | Atlas | entities, relationships, lineage |
 | Common | requests, announcements, content |
 | BidWorld | opportunities, bid_reviews, outcomes |
