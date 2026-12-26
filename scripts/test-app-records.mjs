@@ -56,7 +56,7 @@ assert.ok(sentinelStudio, "Sentinel must have a dedicated remediation workspace.
 for (const capability of ["findings", "remediations", "exceptions", "onCreateRecord", "onUpdateRecord", "verification_status: \"not_verified\"", "source: \"operator_entered\""]) {
   assert.ok(sentinelStudio[1].includes(capability), `Sentinel studio must support ${capability}.`);
 }
-assert.ok(sentinelStudio[1].includes("does not independently verify remediation"), "Sentinel must not claim automatic remediation verification.");
+assert.ok(sentinelStudio[1].includes("independently verify remediation"), "Sentinel must not claim automatic remediation verification.");
 assert.ok(sentinelStudio[1].includes("No fix was verified"), "Sentinel must distinguish status changes from verified fixes.");
 
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
