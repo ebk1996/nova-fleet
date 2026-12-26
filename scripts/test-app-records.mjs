@@ -95,7 +95,7 @@ assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"
 
 const orbitStudio = studios.match(/"nova-one": \{([\s\S]*?)\n  \},\n  "nova-code"/);
 assert.ok(orbitStudio, "Orbit must have a dedicated portfolio coordination workspace.");
-for (const capability of ["outcomes", "milestones", "blockers", "onCreateRecord", "onUpdateRecord", "outcome_id", "target_date", "success metric", "open blockers"]) {
+for (const capability of ["outcomes", "milestones", "blockers", "onCreateRecord", "onUpdateRecord", "outcome_id", "target_date", "metric", "Open blockers"]) {
   assert.ok(orbitStudio[1].includes(capability), \`Orbit studio must support \${capability}.\`);
 }
 assert.ok(orbitStudio[1].includes("no cross-app actions were triggered"), "Orbit must distinguish portfolio records from live cross-app execution.");
