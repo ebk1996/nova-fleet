@@ -190,12 +190,18 @@ class Default(WorkerEntrypoint):
 
     async def read_body(self, request):
         try:
-            length = int(request.headers.get("content-length") or "0")
-        except Exception:
-            length = 0
-        if length > 65536:
+            declared_length = int(request.headers.get("content-length") or "0")
+        except (TypeError, ValueError):
+            declared_length = 0
+        if declared_length > 65536:
             raise ValueError("request body too large")
-        data = await request.json()
+        raw_body = await request.text()
+        if len(raw_body.encode("utf-8")) > 65536:
+            raise ValueError("request body too large")
+        try:
+            data = json.loads(raw_body)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("invalid JSON request body") from exc
         if not isinstance(data, dict):
             raise ValueError("request body must be an object")
         return data
