@@ -1304,20 +1304,124 @@ export const APP_STUDIOS = {
     }
   },
   "nova-vault": {
-    kicker: "ASSET & RENEWAL INVENTORY (NO SECRETS/PASSWORDS)",
-    fields: [
-      { name: "asset_tag", label: "Asset / License ID", type: "text", placeholder: "LAP-042 or FIGMA-SEAT" },
-      { name: "renewal_date", label: "Renewal / Warranty Date", type: "date" }
-    ],
-    renderExtra(container) {
+    kicker: "ASSET LIFECYCLE · CUSTODY REVIEWS · DISPOSAL CONTROLS",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card warn-card">
+        <section class="studio-card" aria-labelledby="obsidian-governance-title">
           <div class="studio-head">
-            <div><p class="eyebrow">OBSIDIAN INVENTORY GUARDRAIL</p><h3>Do Not Store Passwords, API Keys, or Private Keys</h3></div>
-            <span class="badge">Inventory Only</span>
+            <div><p class="eyebrow">OBSIDIAN · ASSET GOVERNANCE</p><h3 id="obsidian-governance-title">Asset custody & lifecycle desk</h3></div>
+            <span class="badge">Persistent inventory</span>
           </div>
-          <p class="fine">Use Obsidian for hardware/software asset tracking and renewal dates—never paste credentials, tokens, or secrets into workspace fields.</p>
-        </div>`;
+          <p class="fine">Maintain an asset register, assign custody, document periodic checks, and track disposal approvals. This is an operational register—not encrypted secrets storage, device management, or automated access provisioning.</p>
+          <div class="studio-head"><h4>Asset register</h4><span class="badge" id="obsidian-asset-count">0</span></div>
+          <form id="obsidian-asset-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Asset name / identifier" aria-label="Asset name">
+            <input name="asset_tag" maxlength="100" required placeholder="Asset tag / license ID" aria-label="Asset tag">
+            <select name="asset_type" aria-label="Asset type"><option>Hardware</option><option>Software license</option><option>Cloud resource</option><option>Other</option></select>
+            <input name="custodian" maxlength="120" placeholder="Assigned custodian" aria-label="Custodian">
+            <input name="location" maxlength="160" placeholder="Location / team" aria-label="Location">
+            <input name="renewal_date" type="date" aria-label="Renewal / warranty date">
+            <button class="primary" type="submit">Register asset</button>
+          </form>
+          <div id="obsidian-asset-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Custody & control checks</h4></div>
+          <form id="obsidian-check-form" class="studio-inline-form">
+            <select name="asset_id" id="obsidian-check-asset" required aria-label="Asset"><option value="">Select asset</option></select>
+            <input name="reviewer" maxlength="120" required placeholder="Reviewer" aria-label="Reviewer">
+            <input name="checked_on" type="date" aria-label="Check date">
+            <select name="result" aria-label="Check result"><option>Confirmed</option><option>Needs follow-up</option><option>Not located</option></select>
+            <textarea name="notes" maxlength="2000" rows="2" placeholder="Evidence reference / follow-up notes (no secrets)" aria-label="Check notes"></textarea>
+            <button class="quiet" type="submit">Record custody check</button>
+          </form>
+          <div id="obsidian-check-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Retirement & disposal requests</h4></div>
+          <form id="obsidian-disposal-form" class="studio-inline-form">
+            <select name="asset_id" id="obsidian-disposal-asset" required aria-label="Asset"><option value="">Select asset</option></select>
+            <input name="requested_by" maxlength="120" required placeholder="Requested by" aria-label="Requested by">
+            <input name="reason" maxlength="500" required placeholder="Business reason" aria-label="Disposal reason">
+            <select name="approval" aria-label="Approval state"><option>Pending</option><option>Approved</option><option>Rejected</option></select>
+            <button class="quiet" type="submit">Create disposal request</button>
+          </form>
+          <div id="obsidian-disposal-list" class="studio-pills"></div>
+          <div id="obsidian-record-status" class="studio-output" aria-live="polite">Loading asset governance records…</div>
+          <div class="studio-card warn-card"><strong>Security boundary</strong><p class="fine">Never enter passwords, API keys, recovery phrases, private keys, access tokens, or other credentials. Approval records do not erase data or physically dispose of equipment.</p></div>
+        </section>`;
+      const status = container.querySelector("#obsidian-record-status");
+      const assetHost = container.querySelector("#obsidian-asset-list");
+      const checkHost = container.querySelector("#obsidian-check-list");
+      const disposalHost = container.querySelector("#obsidian-disposal-list");
+      const count = container.querySelector("#obsidian-asset-count");
+      const checkSelect = container.querySelector("#obsidian-check-asset");
+      const disposalSelect = container.querySelector("#obsidian-disposal-asset");
+      let assets = [], checks = [], disposals = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading asset, custody, and disposal records…";
+        try {
+          [assets, checks, disposals] = await Promise.all([
+            onListRecords("assets"), onListRecords("custody_reviews"), onListRecords("disposals")
+          ]);
+          count.textContent = String(assets.length);
+          assetHost.replaceChildren(); checkHost.replaceChildren(); disposalHost.replaceChildren();
+          for (const select of [checkSelect, disposalSelect]) {
+            const prior = select.value; select.replaceChildren(node("option", "Select asset")); select.options[0].value = "";
+            for (const asset of assets) { const opt = node("option", `${asset.title} · ${asset.data?.asset_tag || "untagged"}`); opt.value = asset.id; select.append(opt); }
+            if (assets.some((a) => a.id === prior)) select.value = prior;
+          }
+          for (const asset of assets) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", asset.title), node("p", `${asset.data?.asset_tag || "No tag"} · ${asset.data?.asset_type || "Unspecified"} · Custodian: ${asset.data?.custodian || "Unassigned"} · ${asset.data?.location || "Location not set"} · Renewal: ${asset.data?.renewal_date || "not set"} · ${asset.data?.lifecycle || "active"}`, "fine"));
+            if (asset.data?.lifecycle !== "retired") {
+              const retire = node("button", "Mark retired (manual)", "quiet studio-mini-btn"); retire.type = "button";
+              retire.addEventListener("click", async () => {
+                retire.disabled = true;
+                try { await onUpdateRecord(asset.id, asset.version, { data: { ...asset.data, lifecycle: "retired", retired_at: new Date().toISOString() } }); await refresh(); onNotify?.("Asset lifecycle updated; physical disposal is not performed.", "success"); }
+                catch (error) { onNotify?.(`Could not update asset: ${error.message}`, "error"); retire.disabled = false; }
+              });
+              card.append(retire);
+            }
+            assetHost.append(card);
+          }
+          if (!assets.length) assetHost.append(node("p", "No assets registered yet.", "fine"));
+          for (const item of checks) checkHost.append(node("article", `${item.title} · ${item.data?.result || "Unspecified"} · Reviewer: ${item.data?.reviewer || "unknown"} · ${item.data?.checked_on || "date not set"} · ${item.data?.notes || ""}`, "studio-card"));
+          if (!checks.length) checkHost.append(node("p", "No custody checks recorded.", "fine"));
+          for (const item of disposals) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.reason || ""} · Requested by ${item.data?.requested_by || "unknown"} · Approval: ${item.data?.approval || "Pending"}`, "fine"));
+            if (item.data?.approval === "Pending") {
+              for (const decision of ["Approved", "Rejected"]) {
+                const btn = node("button", decision, "quiet studio-mini-btn"); btn.type = "button";
+                btn.addEventListener("click", async () => {
+                  btn.disabled = true;
+                  try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, approval: decision, decided_at: new Date().toISOString() } }); await refresh(); }
+                  catch (error) { onNotify?.(`Could not update request: ${error.message}`, "error"); btn.disabled = false; }
+                });
+                card.append(btn);
+              }
+            }
+            disposalHost.append(card);
+          }
+          if (!disposals.length) disposalHost.append(node("p", "No disposal requests recorded.", "fine"));
+          status.textContent = "Records loaded. Custody checks and approvals are operator-entered; no device, account, or storage actions were executed.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Obsidian records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Obsidian record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#obsidian-asset-form", "assets", (v) => ({ title: String(v.get("title") || "").trim(), data: { asset_tag: String(v.get("asset_tag") || "").trim(), asset_type: String(v.get("asset_type") || "Other"), custodian: String(v.get("custodian") || "").trim(), location: String(v.get("location") || "").trim(), renewal_date: String(v.get("renewal_date") || ""), lifecycle: "active" } }));
+      bindCreate("#obsidian-check-form", "custody_reviews", (v) => ({ title: `Custody check · ${String(v.get("asset_id") || "")}`, data: { asset_id: String(v.get("asset_id") || ""), reviewer: String(v.get("reviewer") || "").trim(), checked_on: String(v.get("checked_on") || ""), result: String(v.get("result") || "Needs follow-up"), notes: String(v.get("notes") || "").trim(), verification_method: "operator_attestation" } }));
+      bindCreate("#obsidian-disposal-form", "disposals", (v) => ({ title: `Disposal request · ${String(v.get("asset_id") || "")}`, data: { asset_id: String(v.get("asset_id") || ""), requested_by: String(v.get("requested_by") || "").trim(), reason: String(v.get("reason") || "").trim(), approval: String(v.get("approval") || "Pending"), execution_status: "not_executed" } }));
+      refresh();
     }
   },
   "nova-one": {
