@@ -313,8 +313,8 @@ class Default(WorkerEntrypoint):
         return json_response({"currency": "USD", "interval": "month", "billingEnabled": settings["enabled"],
             "billingMode": settings["mode"], "plans": [
                 {"id": "default", "name": "Free", "monthlyPrice": 0, "available": True},
-                {"id": "basic", "name": "Basic", "monthlyPrice": int(getattr(self.env,"NOVA_BASIC_MONTHLY_PRICE_USD",10)), "available": settings["enabled"]},
-                {"id": "pro", "name": "Pro", "monthlyPrice": int(getattr(self.env,"NOVA_PRO_MONTHLY_PRICE_USD",30)), "available": settings["enabled"]},
+                {"id": "basic", "name": "Basic", "monthlyPrice": int(getattr(self.env,"NOVA_BASIC_MONTHLY_PRICE_USD",3)), "available": settings["enabled"]},
+                {"id": "pro", "name": "Pro", "monthlyPrice": int(getattr(self.env,"NOVA_PRO_MONTHLY_PRICE_USD",6)), "available": settings["enabled"]},
             ]})
 
     async def ensure_stripe_customer(self, user):
