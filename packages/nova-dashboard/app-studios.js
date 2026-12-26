@@ -2075,19 +2075,93 @@ export const APP_STUDIOS = {
     }
   },
   "nova-code": {
-    kicker: "ENGINEERING TASKS, REPO CONTEXT & VALIDATION",
-    fields: [
-      { name: "repo_ref", label: "Repo / Branch / PR", type: "text", placeholder: "ebk1996/nova-fleet#12" },
-      { name: "phase", label: "Workflow Phase", type: "select", options: ["Navigate", "Orchestrate", "Validate", "Advance"] }
-    ],
-    renderExtra(container, { entries }) {
+    kicker: "ENGINEERING BACKLOG · CODE REVIEW · ARCHITECTURE DECISIONS",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
-          <div class="studio-head">
-            <div><p class="eyebrow">SYNTAX ENGINEERING BOARD</p><h3>Tracked Build & Verification Tasks</h3></div>
-            <span class="badge">${entries.length} tasks</span>
-          </div>
-        </div>`;
+        <section class="studio-card">
+          <div class="studio-head"><div><p class="eyebrow">SYNTAX · ENGINEERING WORKBENCH</p><h3>Engineering delivery desk</h3></div><span class="badge">Persistent records</span></div>
+          <p class="fine">Coordinate engineering tasks, code-review handoffs, and architecture decisions. Repository references and review status are operator-entered; Syntax does not run builds or merge code.</p>
+          <h4>Engineering backlog</h4>
+          <form id="syntax-work-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Engineering task" aria-label="Task">
+            <input name="repository" maxlength="180" required placeholder="Owner/repository" aria-label="Repository">
+            <input name="branch" maxlength="180" placeholder="Branch" aria-label="Branch">
+            <input name="owner" maxlength="120" placeholder="Engineer" aria-label="Engineer">
+            <select name="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option><option>Low</option></select>
+            <textarea name="acceptance" maxlength="1200" rows="2" placeholder="Acceptance criteria" aria-label="Acceptance criteria"></textarea>
+            <button class="primary" type="submit">Add engineering task</button>
+          </form>
+          <div id="syntax-work-list" class="studio-pills"></div>
+          <h4>Code review handoffs</h4>
+          <form id="syntax-review-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Pull request title" aria-label="PR title">
+            <input name="repository" maxlength="180" required placeholder="Owner/repository" aria-label="Review repository">
+            <input name="pr_url" type="url" maxlength="240" placeholder="HTTPS pull request URL" aria-label="PR URL">
+            <input name="reviewer" maxlength="120" placeholder="Reviewer" aria-label="Reviewer">
+            <select name="status" aria-label="Review status"><option>Requested</option><option>In review</option><option>Changes requested</option><option>Approved</option><option>Merged</option></select>
+            <button class="quiet" type="submit">Record review handoff</button>
+          </form>
+          <div id="syntax-review-list" class="studio-pills"></div>
+          <h4>Architecture decision log</h4>
+          <form id="syntax-decision-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Decision statement" aria-label="Decision">
+            <input name="context" maxlength="500" required placeholder="Problem / context" aria-label="Context">
+            <textarea name="options" maxlength="1200" rows="2" placeholder="Options considered" aria-label="Options"></textarea>
+            <textarea name="rationale" maxlength="1200" rows="2" required placeholder="Decision rationale" aria-label="Rationale"></textarea>
+            <input name="owner" maxlength="120" placeholder="Decision owner" aria-label="Decision owner">
+            <button class="quiet" type="submit">Log decision</button>
+          </form>
+          <div id="syntax-decision-list" class="studio-pills"></div>
+          <div id="syntax-status" class="studio-output" aria-live="polite">Loading engineering records…</div>
+        </section>`;
+      const status = container.querySelector("#syntax-status");
+      const hosts = ["#syntax-work-list", "#syntax-review-list", "#syntax-decision-list"].map((id) => container.querySelector(id));
+      let work = [], reviews = [], decisions = [];
+      const el = (tag, value, cls) => { const n = document.createElement(tag); if (value !== undefined) n.textContent = value; if (cls) n.className = cls; return n; };
+      const refresh = async () => {
+        try {
+          [work, reviews, decisions] = await Promise.all([onListRecords("work_items"), onListRecords("pull_requests"), onListRecords("decisions")]);
+          hosts.forEach((h) => h.replaceChildren());
+          for (const item of work) {
+            const card = el("article", undefined, "studio-card");
+            card.append(el("strong", item.title), el("p", `${item.data?.repository || "No repository"} · ${item.data?.branch || "No branch"} · ${item.data?.owner || "Unassigned"} · ${item.data?.priority || "Normal"} · ${item.data?.status || "open"}`, "fine"));
+            if (item.data?.acceptance) card.append(el("p", item.data.acceptance, "fine"));
+            for (const [label, next] of [["In progress", "in_progress"], ["Done", "done"]]) {
+              if (item.data?.status === "done") continue;
+              const btn = el("button", label, "quiet studio-mini-btn"); btn.type = "button";
+              btn.addEventListener("click", async () => { btn.disabled = true; try { await onUpdateRecord(item.id, item.version, {data:{...item.data,status:next}}); await refresh(); } catch (e) { onNotify?.(e.message, "error"); btn.disabled = false; } });
+              card.append(btn);
+            }
+            hosts[0].append(card);
+          }
+          if (!work.length) hosts[0].append(el("p", "No engineering tasks.", "fine"));
+          for (const item of reviews) {
+            const card = el("article", undefined, "studio-card");
+            card.append(el("strong", item.title), el("p", `${item.data?.repository || "No repository"} · ${item.data?.reviewer || "Unassigned"} · ${item.data?.status || "Requested"}`, "fine"));
+            if (item.data?.pr_url) { const a = el("a", item.data.pr_url); a.href = item.data.pr_url; a.target = "_blank"; a.rel = "noopener noreferrer"; card.append(a); }
+            hosts[1].append(card);
+          }
+          if (!reviews.length) hosts[1].append(el("p", "No review handoffs.", "fine"));
+          for (const item of decisions) {
+            const card = el("article", undefined, "studio-card");
+            card.append(el("strong", item.title), el("p", `Context: ${item.data?.context || "Not set"} · Owner: ${item.data?.owner || "Unassigned"}`, "fine"), el("p", item.data?.rationale || "No rationale", "fine"));
+            hosts[2].append(card);
+          }
+          if (!decisions.length) hosts[2].append(el("p", "No architecture decisions.", "fine"));
+          status.textContent = "Records loaded. Build and source-control status are not live integrations.";
+          status.className = "studio-output";
+        } catch (error) { status.textContent = `Could not load Syntax records: ${error.message}`; status.className = "studio-output err"; }
+      };
+      const bind = (id, type, build) => container.querySelector(id)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, v = new FormData(form), button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(v); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Syntax record saved.", "success"); }
+        catch (error) { onNotify?.(error.message, "error"); } finally { button.disabled = false; }
+      });
+      bind("#syntax-work-form", "work_items", (v) => ({title:String(v.get("title")||"").trim(),data:{repository:String(v.get("repository")||"").trim(),branch:String(v.get("branch")||"").trim(),owner:String(v.get("owner")||"").trim(),priority:String(v.get("priority")||"Normal"),acceptance:String(v.get("acceptance")||"").trim(),status:"open"}}));
+      bind("#syntax-review-form", "pull_requests", (v) => ({title:String(v.get("title")||"").trim(),data:{repository:String(v.get("repository")||"").trim(),pr_url:String(v.get("pr_url")||"").trim(),reviewer:String(v.get("reviewer")||"").trim(),status:String(v.get("status")||"Requested")}}));
+      bind("#syntax-decision-form", "decisions", (v) => ({title:String(v.get("title")||"").trim(),data:{context:String(v.get("context")||"").trim(),options:String(v.get("options")||"").trim(),rationale:String(v.get("rationale")||"").trim(),owner:String(v.get("owner")||"").trim()}}));
+      refresh();
     }
   }
 };
