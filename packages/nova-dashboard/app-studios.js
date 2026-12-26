@@ -1070,20 +1070,119 @@ export const APP_STUDIOS = {
     }
   },
   "nova-graph": {
-    kicker: "LINKED RECORDS & RELATIONSHIP CONNECTIONS",
-    fields: [
-      { name: "linked_to", label: "Connected Record / Node", type: "text", placeholder: "Source A ↔ Node B" },
-      { name: "relation", label: "Relationship", type: "select", options: ["References", "Supports", "Blocks", "Depends On"] }
-    ],
-    renderExtra(container, { entries }) {
-      const linkedCount = entries.filter((x) => x.meta?.linked_to).length;
+    kicker: "DATA CATALOG · RELATIONSHIP MAP · LINEAGE REGISTER",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="atlas-catalog-title">
           <div class="studio-head">
-            <div><p class="eyebrow">ATLAS CONNECTION MAP</p><h3>Linked Nodes Summary</h3></div>
-            <span class="badge">${linkedCount} / ${entries.length} linked</span>
+            <div><p class="eyebrow">ATLAS · KNOWLEDGE & DATA GRAPH</p><h3 id="atlas-catalog-title">Catalog & lineage workbench</h3></div>
+            <span class="badge">Persistent graph records</span>
           </div>
-        </div>`;
+          <p class="fine">Catalog systems, datasets, APIs, and business entities; connect dependencies; and document data lineage between sources and destinations. This is a curated graph register, not an automatically discovered live topology.</p>
+          <div class="studio-head"><h4>Entity catalog</h4><span class="badge" id="atlas-entity-count">0</span></div>
+          <form id="atlas-entity-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Entity / system / dataset name" aria-label="Entity name">
+            <select name="entity_type" aria-label="Entity type"><option>Application</option><option>Service</option><option>Dataset</option><option>API</option><option>Database table</option><option>Business entity</option><option>Event / queue</option><option>Other</option></select>
+            <input name="owner" maxlength="120" placeholder="Owner / steward" aria-label="Owner">
+            <input name="source_ref" maxlength="240" placeholder="Repository / URL / catalog reference" aria-label="Source reference">
+            <textarea name="description" maxlength="1200" rows="2" placeholder="Purpose, schema, or operational context" aria-label="Description"></textarea>
+            <button class="primary" type="submit">Register entity</button>
+          </form>
+          <div id="atlas-entity-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Relationship map</h4></div>
+          <form id="atlas-relationship-form" class="studio-inline-form">
+            <select name="from_id" id="atlas-rel-from" required aria-label="Source entity"><option value="">From entity</option></select>
+            <select name="relation" aria-label="Relationship"><option>Depends on</option><option>Consumes</option><option>Produces</option><option>Owns</option><option>References</option><option>Supports</option><option>Blocks</option></select>
+            <select name="to_id" id="atlas-rel-to" required aria-label="Target entity"><option value="">To entity</option></select>
+            <input name="rationale" maxlength="500" placeholder="Relationship rationale" aria-label="Rationale">
+            <button class="quiet" type="submit">Connect entities</button>
+          </form>
+          <div id="atlas-relationship-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Data lineage register</h4></div>
+          <form id="atlas-lineage-form" class="studio-inline-form">
+            <select name="source_id" id="atlas-lineage-source" required aria-label="Source entity"><option value="">Source dataset / system</option></select>
+            <select name="destination_id" id="atlas-lineage-destination" required aria-label="Destination entity"><option value="">Destination dataset / system</option></select>
+            <input name="title" maxlength="160" required placeholder="Pipeline / transformation name" aria-label="Pipeline name">
+            <input name="owner" maxlength="120" placeholder="Pipeline owner" aria-label="Pipeline owner">
+            <textarea name="transformation" maxlength="1200" rows="2" placeholder="Transformation, schedule, and evidence reference" aria-label="Transformation details"></textarea>
+            <button class="quiet" type="submit">Record lineage</button>
+          </form>
+          <div id="atlas-lineage-list" class="studio-pills"></div>
+          <div id="atlas-record-status" class="studio-output" aria-live="polite">Loading catalog and graph records…</div>
+          <p class="fine">Relationships and lineage are manually curated assertions. Atlas does not scan repositories, query databases, inspect network traffic, or validate data transformations.</p>
+        </section>`;
+      const status = container.querySelector("#atlas-record-status");
+      const entityHost = container.querySelector("#atlas-entity-list");
+      const relationshipHost = container.querySelector("#atlas-relationship-list");
+      const lineageHost = container.querySelector("#atlas-lineage-list");
+      const count = container.querySelector("#atlas-entity-count");
+      const selects = ["#atlas-rel-from", "#atlas-rel-to", "#atlas-lineage-source", "#atlas-lineage-destination"].map((id) => container.querySelector(id));
+      let entities = [], relationships = [], lineage = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const entityName = (id) => entities.find((item) => item.id === id)?.title || "Entity not found";
+      const refresh = async () => {
+        status.textContent = "Loading entities, relationships, and lineage…";
+        try {
+          [entities, relationships, lineage] = await Promise.all([
+            onListRecords("entities"), onListRecords("relationships"), onListRecords("lineage")
+          ]);
+          count.textContent = String(entities.length);
+          entityHost.replaceChildren(); relationshipHost.replaceChildren(); lineageHost.replaceChildren();
+          for (const select of selects) {
+            const prior = select.value;
+            const placeholder = select.id.includes("lineage") ? "Select entity" : "Select entity";
+            select.replaceChildren(node("option", placeholder)); select.options[0].value = "";
+            for (const entity of entities) { const option = node("option", entity.title); option.value = entity.id; select.append(option); }
+            if (entities.some((item) => item.id === prior)) select.value = prior;
+          }
+          for (const entity of entities) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", entity.title), node("p", `${entity.data?.entity_type || "Unclassified"} · Owner: ${entity.data?.owner || "Unassigned"} · Source: ${entity.data?.source_ref || "Not linked"} · ${entity.data?.description || "No description"}`, "fine"));
+            entityHost.append(card);
+          }
+          if (!entities.length) entityHost.append(node("p", "No entities cataloged yet.", "fine"));
+          for (const item of relationships) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", `${entityName(item.data?.from_id)} → ${item.data?.relation || "relates to"} → ${entityName(item.data?.to_id)}`), node("p", `${item.data?.rationale || "No rationale recorded"} · ${item.data?.status || "active"}`, "fine"));
+            if (item.data?.status !== "inactive") {
+              const disable = node("button", "Mark inactive", "quiet studio-mini-btn"); disable.type = "button";
+              disable.addEventListener("click", async () => { disable.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "inactive", updated_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update relationship: ${error.message}`, "error"); disable.disabled = false; } });
+              card.append(disable);
+            }
+            relationshipHost.append(card);
+          }
+          if (!relationships.length) relationshipHost.append(node("p", "No relationships mapped.", "fine"));
+          for (const item of lineage) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${entityName(item.data?.source_id)} → ${entityName(item.data?.destination_id)} · Owner: ${item.data?.owner || "Unassigned"} · ${item.data?.transformation || "No transformation notes"} · Status: ${item.data?.status || "documented"}`, "fine"));
+            if (item.data?.status !== "retired") {
+              const retire = node("button", "Retire lineage record", "quiet studio-mini-btn"); retire.type = "button";
+              retire.addEventListener("click", async () => { retire.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "retired", retired_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update lineage: ${error.message}`, "error"); retire.disabled = false; } });
+              card.append(retire);
+            }
+            lineageHost.append(card);
+          }
+          if (!lineage.length) lineageHost.append(node("p", "No data lineage documented.", "fine"));
+          status.textContent = "Catalog loaded. Relationships and lineage reflect operator-entered records, not automatically discovered or independently validated connections.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Atlas records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Atlas graph record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#atlas-entity-form", "entities", (v) => ({ title: String(v.get("title") || "").trim(), data: { entity_type: String(v.get("entity_type") || "Other"), owner: String(v.get("owner") || "").trim(), source_ref: String(v.get("source_ref") || "").trim(), description: String(v.get("description") || "").trim() } }));
+      bindCreate("#atlas-relationship-form", "relationships", (v) => ({ title: `${String(v.get("from_id") || "")} → ${String(v.get("to_id") || "")}`, data: { from_id: String(v.get("from_id") || ""), to_id: String(v.get("to_id") || ""), relation: String(v.get("relation") || "References"), rationale: String(v.get("rationale") || "").trim(), status: "active" } }));
+      bindCreate("#atlas-lineage-form", "lineage", (v) => ({ title: String(v.get("title") || "").trim(), data: { source_id: String(v.get("source_id") || ""), destination_id: String(v.get("destination_id") || ""), owner: String(v.get("owner") || "").trim(), transformation: String(v.get("transformation") || "").trim(), status: "documented" } }));
+      refresh();
     }
   },
   "nova-identity": {

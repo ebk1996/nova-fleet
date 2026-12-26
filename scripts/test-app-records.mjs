@@ -93,6 +93,14 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
 
+const atlasStudio = studios.match(/"nova-graph": \{([\s\S]*?)\n  \},\n  "nova-identity"/);
+assert.ok(atlasStudio, "Atlas must have a dedicated data catalog and lineage workspace.");
+for (const capability of ["entities", "relationships", "lineage", "onCreateRecord", "onUpdateRecord", "from_id", "destination_id", "transformation"]) {
+  assert.ok(atlasStudio[1].includes(capability), `Atlas studio must support ${capability}.`);
+}
+assert.ok(atlasStudio[1].includes("not automatically discovered or independently validated"), "Atlas must distinguish curated graph records from discovered topology.");
+assert.ok(worker.includes('"nova-graph": {"entities", "relationships", "lineage"}'), "Atlas graph record types must remain registered.");
+
 const personaStudio = studios.match(/"nova-identity": \{([\s\S]*?)\n  \},\n  "bidworld-nexus"/);
 assert.ok(personaStudio, "Persona must have a dedicated identity governance workspace.");
 for (const capability of ["access_requests", "access_reviews", "exceptions", "onCreateRecord", "onUpdateRecord", "requested_role", "reviewer", "controls", "expires_on"]) {
