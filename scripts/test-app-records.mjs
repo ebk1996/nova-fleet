@@ -37,7 +37,7 @@ for (const callback of ["onListRecords", "onCreateRecord", "onUpdateRecord", "on
 const syntaxStudio = studios.match(/"nova-code": \{([\s\S]*?)\n  \}\n\};/);
 assert.ok(syntaxStudio, "Syntax must have a dedicated engineering delivery workspace.");
 for (const capability of ["work_items", "pull_requests", "decisions", "onCreateRecord", "onUpdateRecord", "repository", "acceptance", "rationale"]) {
-  assert.ok(syntaxStudio[1].includes(capability), \`Syntax studio must support \${capability}.\`);
+  assert.ok(syntaxStudio[1].includes(capability), `Syntax studio must support ${capability}.`);
 }
 assert.ok(syntaxStudio[1].includes("Build and source-control status are not live integrations"), "Syntax must distinguish manual records from live repository status.");
 assert.ok(worker.includes('"nova-code": {"work_items", "pull_requests", "decisions"}'), "Syntax record types must remain registered.");
