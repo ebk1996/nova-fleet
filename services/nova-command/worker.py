@@ -702,9 +702,9 @@ class Default(WorkerEntrypoint):
         return json_response({"devices":[{"deviceId":r["device_id"],"name":r["name"],"platform":r["platform"],"backgroundEnabled":bool(r["background_enabled"]),"lastSeen":int(r["last_seen"]),"createdAt":r["created_at"]} for r in rows]})
 
     async def intelligence_telemetry(self, uid):
-        rows=await self.db_all("SELECT h.device_id,d.name,h.sampled_at,h.cpu_percent,h.memory_percent,h.process_count FROM intelligence_telemetry_history h JOIN intelligence_devices d ON d.device_id=h.device_id WHERE d.user_id=? AND d.revoked_at IS NULL ORDER BY h.sampled_at DESC LIMIT 240",uid)
+        rows=await self.db_all("SELECT h.device_id,d.name,h.sampled_at,h.cpu_percent,h.memory_percent,h.disk_percent,h.network_upload_bps,h.network_download_bps,h.process_count,h.interfaces_json FROM intelligence_telemetry_history h JOIN intelligence_devices d ON d.device_id=h.device_id WHERE d.user_id=? AND d.revoked_at IS NULL ORDER BY h.sampled_at DESC LIMIT 240",uid)
         rows.reverse()
-        return json_response({"samples":[{"deviceId":r["device_id"],"name":r["name"],"sampledAt":int(r["sampled_at"]),"cpuPercent":float(r["cpu_percent"]),"memoryPercent":float(r["memory_percent"]),"processCount":int(r["process_count"])} for r in rows]})
+        return json_response({"samples":[{"deviceId":r["device_id"],"name":r["name"],"sampledAt":int(r["sampled_at"]),"cpuPercent":float(r["cpu_percent"]),"memoryPercent":float(r["memory_percent"]),"diskPercent":float(r["disk_percent"]),"networkUploadBps":float(r["network_upload_bps"]),"networkDownloadBps":float(r["network_download_bps"]),"processCount":int(r["process_count"]),"interfaces":json_value(r.get("interfaces_json"),[])} for r in rows]})
 
     async def intelligence_background(self, request, user, device_id):
         if not self.origin_allowed(request): return json_response({"error":"trusted_origin_required"},403)
@@ -720,15 +720,20 @@ class Default(WorkerEntrypoint):
         if not device: return json_response({"error":"device_authentication_required"},401)
         data=await self.read_body(request); telemetry=data.get("telemetry")
         if not isinstance(telemetry,dict) or len(json.dumps(telemetry).encode())>20000: return json_response({"error":"invalid_telemetry"},400)
-        safe={k:telemetry.get(k) for k in ("platform","hostname","cpu_percent","memory_percent","process_count","sampled_at")}
-        for key in ("cpu_percent","memory_percent"):
+        safe={k:telemetry.get(k) for k in ("platform","hostname","cpu_percent","memory_percent","disk_percent","network_upload_bps","network_download_bps","interfaces","process_count","sampled_at")}
+        for key in ("cpu_percent","memory_percent","disk_percent"):
             try: safe[key]=max(0,min(100,float(safe.get(key,0))))
+            except Exception: safe[key]=0
+        for key in ("network_upload_bps","network_download_bps"):
+            try: safe[key]=max(0,min(1e12,float(safe.get(key,0))))
             except Exception: safe[key]=0
         try: safe["process_count"]=max(0,min(100000,int(safe.get("process_count",0))))
         except Exception: safe["process_count"]=0
+        raw_interfaces=safe.get("interfaces") if isinstance(safe.get("interfaces"),list) else []
+        safe["interfaces"]=[{"name":str(x.get("name",""))[:80],"is_up":bool(x.get("is_up")),"speed_mbps":max(0,min(100000,int(x.get("speed_mbps",0) or 0)))} for x in raw_interfaces[:32] if isinstance(x,dict)]
         now=int(time.time())
         if device["background_enabled"] and "cpu_percent" in telemetry and "memory_percent" in telemetry:
-            await self.db_run("INSERT INTO intelligence_telemetry_history(sample_id,device_id,sampled_at,cpu_percent,memory_percent,process_count) VALUES(?,?,?,?,?,?)",str(uuid.uuid4()),device["device_id"],now,safe["cpu_percent"],safe["memory_percent"],safe["process_count"])
+            await self.db_run("INSERT INTO intelligence_telemetry_history(sample_id,device_id,sampled_at,cpu_percent,memory_percent,disk_percent,network_upload_bps,network_download_bps,process_count,interfaces_json) VALUES(?,?,?,?,?,?,?,?,?,?)",str(uuid.uuid4()),device["device_id"],now,safe["cpu_percent"],safe["memory_percent"],safe["disk_percent"],safe["network_upload_bps"],safe["network_download_bps"],safe["process_count"],json.dumps(safe["interfaces"]))
         previous=await self.db_first("SELECT payload_json FROM intelligence_telemetry WHERE device_id=?",device["device_id"])
         await self.db_run("INSERT INTO intelligence_telemetry(device_id,payload_json,updated_at) VALUES(?,?,?) ON CONFLICT(device_id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at",device["device_id"],json.dumps(safe),now)
         await self.db_run("UPDATE intelligence_devices SET last_seen=? WHERE device_id=?",now,device["device_id"])
