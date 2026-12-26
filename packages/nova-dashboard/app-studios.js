@@ -1009,19 +1009,165 @@ export const APP_STUDIOS = {
     }
   },
   "nova-iq": {
-    kicker: "RESEARCH BRIEFS & SYNTHESIS NOTES",
+    kicker: "SOURCE REGISTER · EVIDENCE SYNTHESIS · DECISION INTELLIGENCE",
     fields: [
       { name: "source_ref", label: "Source / Citation", type: "text", placeholder: "https://example.com/report" },
-      { name: "brief_status", label: "Synthesis State", type: "select", options: ["Draft Brief", "Verified", "Archived"] }
+      { name: "brief_status", label: "Synthesis State", type: "select", options: ["Draft", "Reviewed", "Archived"] }
     ],
-    renderExtra(container, { entries }) {
+    renderExtra(container, { onListRecords, onCreateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="prism-evidence-title">
           <div class="studio-head">
-            <div><p class="eyebrow">PRISM RESEARCH BRIEFS</p><h3>Structured Notes & Citations</h3></div>
-            <span class="badge">${entries.length} briefs</span>
+            <div><p class="eyebrow">PRISM · EVIDENCE & DECISION INTELLIGENCE</p><h3 id="prism-evidence-title">Research and decision workspace</h3></div>
+            <span class="badge">Persistent records</span>
           </div>
-        </div>`;
+          <p class="fine">Maintain traceable sources, synthesize claims, and document decisions and scenarios. Sources and assessments are user-entered; Prism does not independently verify source accuracy or fetch live research in this workspace.</p>
+          <div class="studio-head"><h4>Source register</h4></div>
+          <form id="prism-source-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Source title" aria-label="Source title">
+            <input name="publisher" maxlength="160" placeholder="Publisher / organization" aria-label="Publisher">
+            <input name="url" type="url" maxlength="1000" required placeholder="https://source.example/report" aria-label="Source URL">
+            <input name="published_at" type="date" aria-label="Publication date">
+            <select name="reliability" aria-label="Source assessment"><option>Unassessed</option><option>High</option><option>Medium</option><option>Low</option></select>
+            <textarea name="notes" maxlength="4000" rows="3" placeholder="Relevant evidence, limitations, and context" aria-label="Source notes"></textarea>
+            <button class="primary" type="submit">Add source</button>
+          </form>
+          <div id="prism-source-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Evidence synthesis</h4></div>
+          <form id="prism-synthesis-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Claim / research question" aria-label="Claim or research question">
+            <select name="source_id" id="prism-source-select" required aria-label="Supporting source"><option value="">Select source</option></select>
+            <select name="assessment" aria-label="Evidence assessment"><option>Supports</option><option>Contradicts</option><option>Context only</option><option>Insufficient</option></select>
+            <select name="confidence" aria-label="Confidence"><option>Low</option><option>Medium</option><option>High</option></select>
+            <textarea name="summary" maxlength="4000" rows="3" required placeholder="What does the source establish, and what does it not establish?" aria-label="Evidence summary"></textarea>
+            <button class="quiet" type="submit">Save synthesis</button>
+          </form>
+          <div id="prism-synthesis-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Decision log</h4></div>
+          <form id="prism-decision-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Decision statement" aria-label="Decision statement">
+            <select name="confidence" aria-label="Decision confidence"><option>Low</option><option>Medium</option><option>High</option></select>
+            <input name="owner" maxlength="100" placeholder="Decision owner" aria-label="Decision owner">
+            <input name="review_date" type="date" aria-label="Review date">
+            <textarea name="rationale" maxlength="4000" rows="3" required placeholder="Evidence, assumptions, alternatives, and rationale" aria-label="Decision rationale"></textarea>
+            <button class="quiet" type="submit">Record decision</button>
+          </form>
+          <div id="prism-decision-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Scenario register</h4></div>
+          <form id="prism-scenario-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Scenario name" aria-label="Scenario name">
+            <select name="outlook" aria-label="Scenario outlook"><option>Base</option><option>Upside</option><option>Downside</option></select>
+            <textarea name="assumptions" maxlength="4000" rows="3" required placeholder="Explicit assumptions, triggers, and possible consequences" aria-label="Scenario assumptions"></textarea>
+            <button class="quiet" type="submit">Save scenario</button>
+          </form>
+          <div id="prism-scenario-list" class="studio-pills"></div>
+          <div id="prism-record-status" class="studio-output" aria-live="polite">Loading research records…</div>
+        </section>`;
+      const sourceHost = container.querySelector("#prism-source-list");
+      const synthesisHost = container.querySelector("#prism-synthesis-list");
+      const decisionHost = container.querySelector("#prism-decision-list");
+      const scenarioHost = container.querySelector("#prism-scenario-list");
+      const sourceSelect = container.querySelector("#prism-source-select");
+      const status = container.querySelector("#prism-record-status");
+      let sources = [], syntheses = [], decisions = [], scenarios = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading sources, syntheses, decisions, and scenarios…";
+        try {
+          [sources, syntheses, decisions, scenarios] = await Promise.all([
+            onListRecords("sources"), onListRecords("syntheses"),
+            onListRecords("decisions"), onListRecords("scenarios")
+          ]);
+          sourceHost.replaceChildren(); synthesisHost.replaceChildren(); decisionHost.replaceChildren(); scenarioHost.replaceChildren();
+          sourceSelect.replaceChildren(node("option", "Select source")); sourceSelect.firstChild.value = "";
+          for (const item of sources) {
+            const option = node("option", item.title); option.value = item.id; sourceSelect.append(option);
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.publisher || "Publisher unspecified"} · ${item.data?.published_at || "Date unknown"} · ${item.data?.reliability || "Unassessed"}`, "fine"));
+            card.append(node("p", item.data?.notes || "No evidence notes.", "fine"));
+            const link = node("a", "Open source");
+            link.href = item.data.url; link.target = "_blank"; link.rel = "noopener noreferrer"; card.append(link);
+            sourceHost.append(card);
+          }
+          if (!sources.length) sourceHost.append(node("p", "No sources recorded.", "fine"));
+          for (const item of syntheses) synthesisHost.append(node("article", `${item.title} · ${item.data?.assessment || "Unassessed"} · Confidence: ${item.data?.confidence || "Unknown"} · ${item.data?.summary || ""}`, "studio-card"));
+          if (!syntheses.length) synthesisHost.append(node("p", "No evidence syntheses recorded.", "fine"));
+          for (const item of decisions) decisionHost.append(node("article", `${item.title} · Confidence: ${item.data?.confidence || "Unknown"} · Owner: ${item.data?.owner || "Unassigned"} · Review: ${item.data?.review_date || "Not scheduled"} · ${item.data?.rationale || ""}`, "studio-card"));
+          if (!decisions.length) decisionHost.append(node("p", "No decisions recorded.", "fine"));
+          for (const item of scenarios) scenarioHost.append(node("article", `${item.title} · ${item.data?.outlook || "Unclassified"} · ${item.data?.assumptions || ""}`, "studio-card"));
+          if (!scenarios.length) scenarioHost.append(node("p", "No scenarios recorded.", "fine"));
+          status.textContent = "Research records loaded. Source accuracy and confidence assessments require human review.";
+        } catch (error) {
+          status.textContent = `Could not load Prism records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button";
+          retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      container.querySelector("#prism-source-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        let url;
+        try { url = new URL(String(values.get("url") || "")); if (url.protocol !== "https:" || url.username || url.password) throw new Error(); }
+        catch { onNotify?.("Source must be a valid HTTPS URL without embedded credentials.", "error"); return; }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("sources", String(values.get("title") || "").trim(), {
+            publisher: String(values.get("publisher") || "").trim(), url: url.toString(),
+            published_at: String(values.get("published_at") || ""),
+            reliability: String(values.get("reliability") || "Unassessed"),
+            notes: String(values.get("notes") || "").trim(), source_entered_by_user: true,
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Source added to Prism's register.", "success");
+        } catch (error) { onNotify?.(`Could not save source: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#prism-synthesis-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const source = sources.find((item) => item.id === String(values.get("source_id") || ""));
+        if (!source) { onNotify?.("Select a saved source.", "error"); return; }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("syntheses", String(values.get("title") || "").trim(), {
+            source_id: source.id, assessment: String(values.get("assessment") || "Insufficient"),
+            confidence: String(values.get("confidence") || "Low"),
+            summary: String(values.get("summary") || "").trim(), created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Evidence synthesis saved.", "success");
+        } catch (error) { onNotify?.(`Could not save synthesis: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#prism-decision-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("decisions", String(values.get("title") || "").trim(), {
+            confidence: String(values.get("confidence") || "Low"), owner: String(values.get("owner") || "").trim(),
+            review_date: String(values.get("review_date") || ""), rationale: String(values.get("rationale") || "").trim(),
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Decision recorded with its stated rationale.", "success");
+        } catch (error) { onNotify?.(`Could not save decision: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#prism-scenario-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("scenarios", String(values.get("title") || "").trim(), {
+            outlook: String(values.get("outlook") || "Base"),
+            assumptions: String(values.get("assumptions") || "").trim(), created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Scenario saved with explicit assumptions.", "success");
+        } catch (error) { onNotify?.(`Could not save scenario: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      refresh();
     }
   },
   "nova-vault": {
