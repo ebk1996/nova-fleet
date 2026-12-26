@@ -14,7 +14,7 @@
 <div class="studio-shell">
 <header class="studio-topbar">
   <a class="brand" href="/"><span class="brand-mark">N</span><span><b>Syntax</b><small>NOVA DEVELOPMENT ENVIRONMENT</small></span></a>
-  <nav><a href="/">Overview</a><a class="active" href="/ai-studio/">AI Studio</a><a href="/dashboard/">Workspace</a><a href="https://fleet.novacode.win/dashboard/">NOVA Fleet</a></nav>
+  <nav><a href="/">Overview</a><a class="active" href="/ai-studio/">AI Studio</a><a href="/dashboard/">Workspace</a><a href="https://novacode.win/dashboard/">NOVA Dashboard</a></nav>
   <span class="local-pill"><i></i> LOCAL-FIRST</span>
 </header>
 <main>
@@ -69,15 +69,15 @@
   <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Starter files save locally; imported files remain session-only for now.</span></div>
 </section>
 <section class="getting-started panel">
-  <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama must be installed and running on each user's own computer. These commands allow this Syntax origin to connect to that local service.</p></div>
+  <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama and the NOVA agent run on the user's own Kali Linux machine. For NetHunter environments, start the agent in the foreground or under a supported process supervisor.</p></div>
   <div class="setup-grid">
-    <article><span>01</span><b>Open a terminal</b><p>Start Ollama with Syntax permitted as a browser origin.</p></article>
+    <article><span>01</span><b>Open Kali Linux</b><p>Start Ollama locally. Do not expose its port to the public internet.</p></article>
     <article><span>02</span><b>Install your models</b><p>Use the model tags below. Large models may need more RAM and disk space.</p></article>
     <article><span>03</span><b>Connect here</b><p>Return to this page and select Connect. The model list is read from your machine.</p></article>
   </div>
-  <div class="commands"><div><span>Windows PowerShell</span><code>$env:OLLAMA_ORIGINS="https://code.novacode.win"; ollama serve</code></div><div><span>macOS / Linux</span><code>OLLAMA_ORIGINS="https://code.novacode.win" ollama serve</code></div></div>
+  <div class="commands"><div><span>Kali Linux · Ollama service already running</span><code>curl -fsS http://127.0.0.1:11434/api/tags</code></div><div><span>Kali Linux · start Ollama manually</span><code>OLLAMA_ORIGINS="https://code.novacode.win" ollama serve</code></div></div>
   <div class="model-pulls"><b>Optional model downloads</b><code>ollama pull deepseek-english:latest</code><code>ollama pull hermes3:3b</code><code>ollama pull phi4-mini:latest</code><code>ollama pull llama3.2:3b</code></div>
-  <p class="fine">If Ollama is already running as a background service, restart it after setting OLLAMA_ORIGINS. Do not expose port 11434 publicly or forward it from your router. Local model availability and performance depend on each user's hardware.</p>
+  <p class="fine">If Ollama is already running as a background service, configure OLLAMA_ORIGINS in that service and restart it. Do not expose port 11434 publicly or forward it from your router. NetHunter chroots may not run systemd; the NOVA agent will support a foreground mode and an optional supervisor. Local model availability and performance depend on the host hardware.</p>
 </section>
 </main>
 <footer><span>SYNTAX · NOVA</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
