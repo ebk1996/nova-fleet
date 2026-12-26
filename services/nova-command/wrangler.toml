@@ -10,10 +10,10 @@ NOVA_BILLING_ENABLED = "true"
 NOVA_BILLING_MODE = "live"
 # "true" locks every dashboard until the user has a paid plan. "false" keeps the free tier.
 NOVA_REQUIRE_PAID_DASHBOARD = "false"
-NOVA_BASIC_MONTHLY_PRICE_USD = "10"
-NOVA_PRO_MONTHLY_PRICE_USD = "30"
-STRIPE_NOVA_BASIC_PRICE_ID = "price_1UmOpkHxDbX5sO6SNl51ADBm"
-STRIPE_NOVA_PRO_PRICE_ID = "price_1UmOptHxDbX5sO6SKXlQlQvl"
+NOVA_BASIC_MONTHLY_PRICE_USD = "3"
+NOVA_PRO_MONTHLY_PRICE_USD = "6"
+STRIPE_NOVA_BASIC_PRICE_ID = "price_1UoHWIBA4U9KuZq0aIAUsr1r"
+STRIPE_NOVA_PRO_PRICE_ID = "price_1UoHVpBA4U9KuZq0lvkyBObk"
 
 [[d1_databases]]
 binding = "DB"
