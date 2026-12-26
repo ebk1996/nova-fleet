@@ -127,7 +127,7 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     .replaceAll("notifications@novacode.win", "noreply@novacode.win")
     .replace('run_worker_first = ["/health", "/api/*"]', 'run_worker_first = ["/health", "/api/*", "/contact"]');
   await writeFile(workerConfigPath, workerConfig);
-  await writeFile(path.join(base, "public", "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /login/\nDisallow: /api/\nSitemap: ${canonical}/sitemap.xml\n`);
+  const cacheHeaders = `/assets/*\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n\n/favicon.svg\n  Cache-Control: public, max-age=300, stale-while-revalidate=86400\n`;\n  await writeFile(path.join(base, "public", "_headers"), cacheHeaders);\n  await writeFile(path.join(base, "public", "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /dashboard/\nDisallow: /login/\nDisallow: /api/\nSitemap: ${canonical}/sitemap.xml\n`);
   await writeFile(path.join(base, "public", "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${canonical}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url><url><loc>${canonical}/docs/</loc><changefreq>monthly</changefreq><priority>0.6</priority></url></urlset>\n`);
   built++;
 }
