@@ -93,7 +93,7 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
 
-const obsidianStudio = studios.match(/"nova-vault": \\{([\\s\\S]*?)\\n  \\},\\n  "nova-one"/);
+const obsidianStudio = studios.match(/"nova-vault": \{([\s\S]*?)\n  \},\n  "nova-one"/);
 assert.ok(obsidianStudio, "Obsidian must have a dedicated asset governance workspace.");
 for (const capability of ["assets", "custody_reviews", "disposals", "onCreateRecord", "onUpdateRecord", "operator_attestation", "execution_status: \"not_executed\""]) {
   assert.ok(obsidianStudio[1].includes(capability), `Obsidian must support ${capability}.`);
