@@ -324,7 +324,7 @@
       if (task.error) { const error = document.createElement("p"); error.className = "task-error"; error.textContent = task.error; card.append(error); }
       if (["queued","leased"].includes(task.status)) {
         const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "quiet"; cancel.textContent = "Cancel";
-        cancel.addEventListener("click", async () => { cancel.disabled = true; try { await engineeringRequest("/engineering/tasks/" + encodeURIComponent(task.task_id), { method: "DELETE" }); await refreshTasks(); } catch (e) { $("task-status").textContent = e.message; cancel.disabled = false; } });
+        cancel.addEventListener("click", async () => { cancel.disabled = true; try { await engineeringRequest("/engineering/tasks/" + encodeURIComponent(task.taskId), { method: "DELETE" }); await refreshTasks(); } catch (e) { $("task-status").textContent = e.message; cancel.disabled = false; } });
         card.append(cancel);
       }
       list.append(card);
