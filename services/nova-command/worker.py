@@ -37,6 +37,24 @@ APP_CATALOG = [
     {"id":"nova-events","name":"Gather","url":"https://events.novacode.win","category":"Events and experiences"},
 ]
 APP_IDS = {item["id"] for item in APP_CATALOG}
+APP_RECORD_TYPES = {
+    "nova-one": {"outcomes", "milestones", "blockers"},
+    "nova-cloud": {"assets", "renewals", "maintenance"},
+    "nova-flow": {"workflows", "executions", "exceptions"},
+    "nova-vault": {"assets", "licenses", "renewals"},
+    "nova-identity": {"access_reviews", "access_requests", "exceptions"},
+    "nova-book": {"procedures", "revisions", "acknowledgements"},
+    "nova-test": {"test_plans", "test_runs", "defects"},
+    "nova-forge": {"releases", "artifacts", "approvals"},
+    "nova-fleet": {"services", "incidents", "changes"},
+    "nova-code": {"work_items", "pull_requests", "decisions"},
+    "nova-sweep": {"findings", "remediations", "exceptions"},
+    "nova-iq": {"sources", "decisions", "scenarios"},
+    "nova-graph": {"entities", "relationships", "lineage"},
+    "nova-hub": {"requests", "announcements", "content"},
+    "bidworld-nexus": {"opportunities", "bid_reviews", "outcomes"},
+    "nova-events": {"events", "run_of_show", "vendors", "changes"},
+}
 VERSION_SLOTS = [{"version": n, "label": f"NOVA {n}"} for n in range(1, 11)]
 SESSION_SECONDS = 60 * 60 * 24 * 30
 PASSWORD_ROUNDS = 10_000
@@ -615,6 +633,19 @@ class Default(WorkerEntrypoint):
             return await self.create_checkout(request, user)
         if path == "/api/v1/billing/portal" and method == "POST":
             return await self.create_billing_portal(request, user)
+        app_record_parts = path.strip("/").split("/")
+        if len(app_record_parts) in {5, 6} and app_record_parts[:3] == ["api", "v1", "apps"] and app_record_parts[4] == "records":
+            app_id = app_record_parts[3]
+            if app_id not in APP_RECORD_TYPES:
+                return json_response({"error":"unknown_app"},400)
+            if len(app_record_parts) == 5 and method == "GET":
+                return await self.list_app_records(uid, app_id, parsed.query)
+            if len(app_record_parts) == 5 and method == "POST":
+                return await self.create_app_record(request, user, app_id)
+            if len(app_record_parts) == 6 and method == "PATCH":
+                return await self.update_app_record(request, user, app_id, app_record_parts[5])
+            if len(app_record_parts) == 6 and method == "DELETE":
+                return await self.delete_app_record(request, user, app_id, app_record_parts[5])
         if path == "/api/v1/workspaces" and method == "GET":
             return await self.list_workspaces(uid, parsed.query)
         if path == "/api/v1/workspaces" and method == "POST":
@@ -940,6 +971,131 @@ class Default(WorkerEntrypoint):
             return json_response({"error":"workspace_not_found"},404)
         await self.audit(user["user_id"],"workspace.updated",workspace_id,{"app_id":row["app_id"]})
         return json_response({"workspace":self.workspace_view(row)})
+
+    def app_record_view(self, row):
+        return {
+            "id": row["record_id"], "appId": row["app_id"], "type": row["record_type"],
+            "title": row["title"], "data": json_value(row["data_json"], {}),
+            "version": int(row["version"]), "createdAt": row["created_at"],
+            "updatedAt": row["updated_at"],
+        }
+
+    def valid_app_record(self, app_id, record_type, title, content):
+        return (
+            app_id in APP_RECORD_TYPES
+            and record_type in APP_RECORD_TYPES.get(app_id, set())
+            and isinstance(title, str) and 1 <= len(title.strip()) <= 160
+            and isinstance(content, dict)
+        )
+
+    async def list_app_records(self, uid, app_id, query):
+        from urllib.parse import parse_qs
+        params = parse_qs(query)
+        record_type = params.get("type", [""])[0]
+        if record_type and record_type not in APP_RECORD_TYPES[app_id]:
+            return json_response({"error":"invalid_record_type"},400)
+        try:
+            limit = min(100, max(1, int(params.get("limit", ["50"])[0])))
+        except (TypeError, ValueError):
+            return json_response({"error":"invalid_limit"},400)
+        rows = await self.db_all(
+            "SELECT record_id,app_id,record_type,title,data_json,version,created_at,updated_at "
+            "FROM app_records WHERE user_id=? AND app_id=? AND (?='' OR record_type=?) "
+            "ORDER BY updated_at DESC LIMIT ?",
+            uid, app_id, record_type, record_type, limit,
+        )
+        return json_response({"records":[self.app_record_view(row) for row in rows], "limit":limit})
+
+    async def create_app_record(self, request, user, app_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        record_type = str(data.get("type", ""))
+        title = str(data.get("title", "")).strip()
+        content = data.get("data", {})
+        if not self.valid_app_record(app_id, record_type, title, content):
+            return json_response({"error":"invalid_app_record"},400)
+        serialized = json.dumps(content, separators=(",",":"), ensure_ascii=False)
+        if len(serialized.encode("utf-8")) > 32768:
+            return json_response({"error":"record_data_too_large"},413)
+        record_id = str(uuid.uuid4())
+        now = now_text()
+        await self.db_run(
+            "INSERT INTO app_records(record_id,user_id,app_id,record_type,title,data_json,version,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,?,1,?,?)",
+            record_id, user["user_id"], app_id, record_type, title, serialized, now, now,
+        )
+        await self.audit(user["user_id"], "app_record.created", record_id, {"app_id":app_id,"type":record_type})
+        row = await self.db_first(
+            "SELECT record_id,app_id,record_type,title,data_json,version,created_at,updated_at "
+            "FROM app_records WHERE record_id=? AND user_id=?",
+            record_id, user["user_id"],
+        )
+        return json_response({"record":self.app_record_view(row)},201)
+
+    async def update_app_record(self, request, user, app_id, record_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        try:
+            expected_version = int(data.get("version", 0))
+        except (TypeError, ValueError):
+            expected_version = 0
+        if expected_version < 1:
+            return json_response({"error":"record_version_required"},400)
+        current = await self.db_first(
+            "SELECT record_id,record_type,title,data_json,version FROM app_records "
+            "WHERE record_id=? AND user_id=? AND app_id=?",
+            record_id, user["user_id"], app_id,
+        )
+        if not current:
+            return json_response({"error":"record_not_found"},404)
+        if int(current["version"]) != expected_version:
+            return json_response({"error":"record_version_conflict","current_version":int(current["version"])},409)
+        title = str(data.get("title", current["title"])).strip()
+        content = data.get("data", json_value(current["data_json"], {}))
+        if not self.valid_app_record(app_id, current["record_type"], title, content):
+            return json_response({"error":"invalid_app_record"},400)
+        serialized = json.dumps(content, separators=(",",":"), ensure_ascii=False)
+        if len(serialized.encode("utf-8")) > 32768:
+            return json_response({"error":"record_data_too_large"},413)
+        now = now_text()
+        result = await self.db_run(
+            "UPDATE app_records SET title=?,data_json=?,version=version+1,updated_at=? "
+            "WHERE record_id=? AND user_id=? AND app_id=? AND version=?",
+            title, serialized, now, record_id, user["user_id"], app_id, expected_version,
+        )
+        changes = int(getattr(getattr(result, "meta", None), "changes", 0) or 0)
+        if changes != 1:
+            latest = await self.db_first("SELECT version FROM app_records WHERE record_id=? AND user_id=?", record_id, user["user_id"])
+            return json_response({"error":"record_version_conflict","current_version":int(latest["version"]) if latest else None},409)
+        await self.audit(user["user_id"], "app_record.updated", record_id, {"app_id":app_id,"version":expected_version+1})
+        row = await self.db_first(
+            "SELECT record_id,app_id,record_type,title,data_json,version,created_at,updated_at "
+            "FROM app_records WHERE record_id=? AND user_id=?",
+            record_id, user["user_id"],
+        )
+        return json_response({"record":self.app_record_view(row)})
+
+    async def delete_app_record(self, request, user, app_id, record_id):
+        if not self.origin_allowed(request):
+            return json_response({"error":"trusted_origin_required"},403)
+        data = await self.read_body(request)
+        try:
+            expected_version = int(data.get("version", 0))
+        except (TypeError, ValueError):
+            expected_version = 0
+        if expected_version < 1:
+            return json_response({"error":"record_version_required"},400)
+        result = await self.db_run(
+            "DELETE FROM app_records WHERE record_id=? AND user_id=? AND app_id=? AND version=?",
+            record_id, user["user_id"], app_id, expected_version,
+        )
+        changes = int(getattr(getattr(result, "meta", None), "changes", 0) or 0)
+        if changes != 1:
+            return json_response({"error":"record_not_found_or_version_conflict"},409)
+        await self.audit(user["user_id"], "app_record.deleted", record_id, {"app_id":app_id,"version":expected_version})
+        return json_response({"ok":True,"deleted_id":record_id})
 
     async def portfolio(self, uid):
         workspaces = await self.db_all("SELECT app_id,COUNT(*) AS count FROM workspaces WHERE user_id=? GROUP BY app_id",uid)
