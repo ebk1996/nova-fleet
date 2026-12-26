@@ -43,7 +43,7 @@ APP_RECORD_TYPES = {
     "nova-flow": {"workflows", "executions", "exceptions"},
     "nova-vault": {"assets", "licenses", "renewals"},
     "nova-identity": {"access_reviews", "access_requests", "exceptions"},
-    "nova-book": {"procedures", "revisions", "acknowledgements"},
+    "nova-book": {"invoices", "expenses", "reconciliations"},
     "nova-test": {"test_plans", "test_runs", "defects"},
     "nova-forge": {"releases", "artifacts", "approvals"},
     "nova-fleet": {"services", "incidents", "changes"},

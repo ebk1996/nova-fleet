@@ -723,24 +723,157 @@ export const APP_STUDIOS = {
     }
   },
   "nova-book": {
-    kicker: "SEARCHABLE NOTES, TAGS & SHAREABLE SNAPSHOTS",
-    fields: [
-      { name: "tags", label: "Tags (comma-separated)", type: "text", placeholder: "runbook, onboarding, q4" }
-    ],
-    renderExtra(container, { entries, onFilterChange }) {
+    kicker: "INVOICE CONTROL · EXPENSE COMMITMENTS · RECONCILIATION",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="ledger-finance-title">
           <div class="studio-head">
-            <div><p class="eyebrow">LEDGER SEARCH & TAG FILTER</p><h3>Find Notes Fast</h3></div>
-            <span class="badge">${entries.length} total notes</span>
+            <div><p class="eyebrow">LEDGER · FINANCE OPERATIONS</p><h3 id="ledger-finance-title">Receivables & spend control</h3></div>
+            <span class="badge">Account-private records</span>
           </div>
-          <div class="studio-inline-form">
-            <input id="ledger-search-input" type="search" placeholder="Search title, tags, or note content…" aria-label="Search notes">
-          </div>
-        </div>`;
-      container.querySelector("#ledger-search-input")?.addEventListener("input", (e) => {
-        onFilterChange?.(e.target.value.trim().toLowerCase());
-      });
+          <p class="fine">Track invoices, committed expenses, and reconciliation work. This is an operator-maintained register, not a bank, payment processor, tax ledger, or accounting-system integration.</p>
+          <div class="studio-head"><h4>Invoice register</h4><span class="badge" id="ledger-invoice-count">0</span></div>
+          <form id="ledger-invoice-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Invoice / customer" aria-label="Invoice title">
+            <input name="reference" maxlength="100" placeholder="Invoice number" aria-label="Invoice reference">
+            <input name="amount" type="number" min="0" max="100000000000" step="0.01" required placeholder="Amount ($)" aria-label="Invoice amount">
+            <input name="due_date" type="date" aria-label="Due date">
+            <button class="primary" type="submit">Add invoice</button>
+          </form>
+          <div id="ledger-invoice-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Expense commitments</h4></div>
+          <form id="ledger-expense-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Supplier / expense" aria-label="Expense title">
+            <input name="category" maxlength="100" placeholder="Category / cost center" aria-label="Expense category">
+            <input name="amount" type="number" min="0" max="100000000000" step="0.01" required placeholder="Committed amount ($)" aria-label="Expense amount">
+            <input name="due_date" type="date" aria-label="Expected payment date">
+            <button class="quiet" type="submit">Add commitment</button>
+          </form>
+          <div id="ledger-expense-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Reconciliation queue</h4></div>
+          <form id="ledger-recon-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Statement / period / account label" aria-label="Reconciliation title">
+            <input name="period" maxlength="40" placeholder="Period (e.g. 2026-12)" aria-label="Period">
+            <input name="expected" type="number" min="0" step="0.01" placeholder="Expected total ($)" aria-label="Expected total">
+            <input name="observed" type="number" min="0" step="0.01" placeholder="Observed total ($)" aria-label="Observed total">
+            <button class="quiet" type="submit">Add reconciliation</button>
+          </form>
+          <div id="ledger-recon-list" class="studio-pills"></div>
+          <div id="ledger-record-status" class="studio-output" aria-live="polite">Loading finance records…</div>
+        </section>`;
+      const status = container.querySelector("#ledger-record-status");
+      const invoiceHost = container.querySelector("#ledger-invoice-list");
+      const expenseHost = container.querySelector("#ledger-expense-list");
+      const reconHost = container.querySelector("#ledger-recon-list");
+      const invoiceCount = container.querySelector("#ledger-invoice-count");
+      let invoices = [], expenses = [], reconciliations = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const money = (value) => Number.isFinite(Number(value)) ? new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(Number(value)) : "Not entered";
+      const refresh = async () => {
+        status.textContent = "Loading invoices, commitments, and reconciliation items…";
+        try {
+          [invoices, expenses, reconciliations] = await Promise.all([
+            onListRecords("invoices"), onListRecords("expenses"), onListRecords("reconciliations")
+          ]);
+          invoiceCount.textContent = String(invoices.length);
+          invoiceHost.replaceChildren(); expenseHost.replaceChildren(); reconHost.replaceChildren();
+          for (const item of invoices) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.reference || "No reference"} · ${money(item.data?.amount)} · Due ${item.data?.due_date || "not set"} · ${item.data?.status || "open"}`, "fine"));
+            if (item.data?.status !== "paid" && item.data?.status !== "written_off") {
+              const paid = node("button", "Mark paid (manual)", "quiet studio-mini-btn");
+              paid.type = "button";
+              paid.addEventListener("click", async () => {
+                paid.disabled = true;
+                try {
+                  await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "paid", marked_paid_at: new Date().toISOString(), payment_verified: false } });
+                  await refresh(); onNotify?.("Invoice status updated. Payment was not independently verified.", "success");
+                } catch (error) { onNotify?.(`Could not update invoice: ${error.message}`, "error"); paid.disabled = false; }
+              });
+              card.append(paid);
+            }
+            invoiceHost.append(card);
+          }
+          if (!invoices.length) invoiceHost.append(node("p", "No invoices registered yet.", "fine"));
+          for (const item of expenses) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.category || "Uncategorized"} · ${money(item.data?.amount)} · Expected ${item.data?.due_date || "not set"} · ${item.data?.status || "committed"}`, "fine"));
+            if (item.data?.status !== "closed") {
+              const close = node("button", "Close commitment", "quiet studio-mini-btn"); close.type = "button";
+              close.addEventListener("click", async () => {
+                close.disabled = true;
+                try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "closed", closed_at: new Date().toISOString() } }); await refresh(); }
+                catch (error) { onNotify?.(`Could not close commitment: ${error.message}`, "error"); close.disabled = false; }
+              });
+              card.append(close);
+            }
+            expenseHost.append(card);
+          }
+          if (!expenses.length) expenseHost.append(node("p", "No expense commitments recorded.", "fine"));
+          for (const item of reconciliations) {
+            const expected = item.data?.expected, observed = item.data?.observed;
+            const comparable = expected !== null && expected !== undefined && observed !== null && observed !== undefined;
+            const delta = comparable ? Number(observed) - Number(expected) : null;
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Period: ${item.data?.period || "unspecified"} · Expected: ${money(expected)} · Observed: ${money(observed)} · Variance: ${delta === null ? "not calculated" : money(delta)} · ${item.data?.status || "needs_review"}`, "fine"));
+            if (item.data?.status !== "reviewed") {
+              const reviewed = node("button", "Mark reviewed (manual)", "quiet studio-mini-btn"); reviewed.type = "button";
+              reviewed.addEventListener("click", async () => {
+                reviewed.disabled = true;
+                try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "reviewed", reviewed_at: new Date().toISOString(), externally_verified: false } }); await refresh(); onNotify?.("Reconciliation marked reviewed; no external statement was checked.", "success"); }
+                catch (error) { onNotify?.(`Could not update reconciliation: ${error.message}`, "error"); reviewed.disabled = false; }
+              });
+              card.append(reviewed);
+            }
+            reconHost.append(card);
+          }
+          if (!reconciliations.length) reconHost.append(node("p", "No reconciliation items recorded.", "fine"));
+          status.textContent = "Records loaded. Status changes are manual operator attestations; no payments or bank matching were performed.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Ledger records: ${error.message}. Retry after checking your connection.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button";
+          retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => {
+        container.querySelector(formId)?.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget, values = new FormData(form);
+          const button = form.querySelector("button[type=submit]"); button.disabled = true;
+          try {
+            const record = build(values);
+            await onCreateRecord(type, record.title, record.data);
+            form.reset(); await refresh(); onNotify?.("Ledger record saved.", "success");
+          } catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+          finally { button.disabled = false; }
+        });
+      };
+      const amount = (values, name) => {
+        const raw = String(values.get(name) || "").trim();
+        if (!raw || !Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > 100000000000) throw new Error("Enter a valid non-negative amount.");
+        return Number(raw);
+      };
+      bindCreate("#ledger-invoice-form", "invoices", (v) => ({
+        title: String(v.get("title") || "").trim(),
+        data: { reference: String(v.get("reference") || "").trim(), amount: amount(v, "amount"), due_date: String(v.get("due_date") || ""), status: "open", payment_verified: false }
+      }));
+      bindCreate("#ledger-expense-form", "expenses", (v) => ({
+        title: String(v.get("title") || "").trim(),
+        data: { category: String(v.get("category") || "").trim(), amount: amount(v, "amount"), due_date: String(v.get("due_date") || ""), status: "committed" }
+      }));
+      bindCreate("#ledger-recon-form", "reconciliations", (v) => ({
+        title: String(v.get("title") || "").trim(),
+        data: { period: String(v.get("period") || "").trim(), expected: v.get("expected") === "" ? null : amount(v, "expected"), observed: v.get("observed") === "" ? null : amount(v, "observed"), status: "needs_review", externally_verified: false }
+      }));
+      refresh();
     }
   },
   "nova-hub": {
