@@ -70,8 +70,8 @@ for (const app of await entries(appsDir, { withFileTypes: true })) {
     description: config.description,
     offers: [
       { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free workspace" },
-      { "@type": "Offer", price: "10", priceCurrency: "USD", description: "Basic monthly" },
-      { "@type": "Offer", price: "30", priceCurrency: "USD", description: "Pro monthly" }
+      { "@type": "Offer", price: "3", priceCurrency: "USD", description: "Basic monthly" },
+      { "@type": "Offer", price: "6", priceCurrency: "USD", description: "Pro monthly" }
     ]
   });
   const seoHead = `<link rel="canonical" href="${origin}/"><meta property="og:url" content="${origin}/"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escapeHtml(config.name)} | NOVA"><meta name="twitter:description" content="${escapeHtml(config.description)}"><script type="application/ld+json">${jsonLd}</script>`;
