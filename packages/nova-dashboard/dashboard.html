@@ -13,6 +13,13 @@
   <script src="/assets/nova-ui-config.js"></script>
   <script src="/assets/nova-dashboard.js" defer></script>
   <link rel="stylesheet" href="/app-studios.css">
+
+  <style>
+    .side-nav .nova-ai-studio-link{display:flex;align-items:center;gap:9px;text-align:left;border:1px solid #24465a;border-radius:10px;background:linear-gradient(110deg,rgba(34,211,238,.13),rgba(74,222,128,.08));color:#b9f5f4;padding:9px 10px;font:inherit;font-size:13px;font-weight:750;text-decoration:none;margin-top:8px}
+    .side-nav .nova-ai-studio-link:hover{border-color:#22d3ee;background:rgba(34,211,238,.18);color:#fff}
+    .nova-ai-studio-link .studio-mark{color:#4ade80}
+    @media(max-width:520px){.topbar nav .nova-ai-studio-top{display:none}}
+  </style>
 </head>
 <body>
   <div class="app-shell">
@@ -171,5 +178,35 @@
     </div>
   </div>
   <script src="/assets/nova-app-studios.js" defer></script>
+
+  <script>
+    (() => {
+      if (window.NOVA_APP?.slug !== "nova-code") return;
+      const sidebar = document.querySelector(".side-nav");
+      if (sidebar && !sidebar.querySelector("[data-nova-ai-studio]")) {
+        const link = document.createElement("a");
+        link.href = "/ai-studio/";
+        link.className = "nova-ai-studio-link";
+        link.dataset.novaAiStudio = "true";
+        const mark = document.createElement("span");
+        mark.className = "studio-mark";
+        mark.setAttribute("aria-hidden", "true");
+        mark.textContent = "✳";
+        const label = document.createElement("span");
+        label.textContent = "AI Studio";
+        link.append(mark, label);
+        sidebar.append(link);
+      }
+      const topnav = document.querySelector(".topbar nav");
+      if (topnav && !topnav.querySelector("[data-nova-ai-studio-top]")) {
+        const link = document.createElement("a");
+        link.href = "/ai-studio/";
+        link.className = "nova-ai-studio-top";
+        link.dataset.novaAiStudioTop = "true";
+        link.textContent = "AI Studio ↗";
+        topnav.insertBefore(link, topnav.querySelector('a[href="/docs/"]'));
+      }
+    })();
+  </script>
 </body>
 </html>
