@@ -59,6 +59,14 @@ for (const capability of ["findings", "remediations", "exceptions", "onCreateRec
 assert.ok(sentinelStudio[1].includes("independently verify remediation"), "Sentinel must not claim automatic remediation verification.");
 assert.ok(sentinelStudio[1].includes("No fix was verified"), "Sentinel must distinguish status changes from verified fixes.");
 
+
+const gatherStudio = studios.match(/"nova-events": \{([\s\S]*?)\n  \},\n  "nova-flow"/);
+assert.ok(gatherStudio, "Gather must have a dedicated event operations workspace.");
+for (const capability of ["events", "run_of_show", "vendors", "changes", "onCreateRecord", "onUpdateRecord", "event_id", "checkpoints"]) {
+  assert.ok(gatherStudio[1].includes(capability), `Gather studio must support ${capability}.`);
+}
+assert.ok(gatherStudio[1].includes("Completion reflects manual operator updates"), "Gather must not imply automatic event verification.");
+
 const sqlCheck = spawnSync("python3", ["-c", "import sqlite3,sys; db=sqlite3.connect(':memory:'); db.execute('CREATE TABLE users(user_id TEXT PRIMARY KEY)'); db.executescript(sys.stdin.read()); print('sqlite migration ok')"], { input: migration, encoding: "utf8" });
 assert.equal(sqlCheck.status, 0, sqlCheck.stderr || "Migration must execute in SQLite.");
 assert.match(packageJson.scripts.test, /test-app-records\.mjs/);

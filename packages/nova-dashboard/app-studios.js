@@ -206,39 +206,176 @@ export const APP_STUDIOS = {
     }
   },
   "nova-events": {
-    kicker: "EVENT PAGE, RSVPS & GUEST LIST",
+    kicker: "EVENT PORTFOLIO · RUN OF SHOW · VENDOR & CHANGE CONTROL",
     fields: [
       { name: "rsvp_status", label: "RSVP Status", type: "select", options: ["Going", "Maybe", "Waitlist", "Declined"] },
       { name: "party_size", label: "Guest Count", type: "number", placeholder: "1" }
     ],
-    renderExtra(container, { entries, onNotify }) {
-      const counts = { Going: 0, Maybe: 0, Waitlist: 0, Declined: 0 };
-      let totalGuests = 0;
-      for (const item of entries) {
-        const st = item.meta?.rsvp_status;
-        if (st && counts[st] !== undefined) counts[st] += 1;
-        if (st === "Going") totalGuests += Math.max(1, Number(item.meta?.party_size || 1));
-      }
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="gather-ops-title">
           <div class="studio-head">
-            <div><p class="eyebrow">GATHER RSVP & GUEST LIST</p><h3>Live Headcount & Export</h3></div>
-            <button type="button" class="quiet" id="gather-copy-csv">Copy Guest CSV</button>
+            <div><p class="eyebrow">GATHER · EVENT OPERATIONS</p><h3 id="gather-ops-title">Event operations desk</h3></div>
+            <span class="badge">Persistent records</span>
           </div>
-          <div class="studio-pills">
-            <span class="badge">Confirmed Guests: ${totalGuests}</span>
-            <span class="badge">Going: ${counts.Going}</span>
-            <span class="badge">Maybe: ${counts.Maybe}</span>
-            <span class="badge">Waitlist: ${counts.Waitlist}</span>
-          </div>
-        </div>`;
-      container.querySelector("#gather-copy-csv")?.addEventListener("click", async () => {
-        const rows = ["Title,Area,Status,RSVP,Guests,Notes", ...entries.map((x) =>
-          [x.title, x.area, x.status, x.meta?.rsvp_status || "", x.meta?.party_size || "", (x.details || "").replace(/\n/g, " ")]
-            .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))];
-        await navigator.clipboard?.writeText(rows.join("\n"));
-        onNotify?.("Guest list copied as CSV to clipboard.", "success");
+          <p class="fine">Manage event briefs, run-of-show checkpoints, vendors, and change decisions in one private workspace.</p>
+          <form id="gather-event-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Event name" aria-label="Event name">
+            <input name="date" type="date" required aria-label="Event date">
+            <input name="venue" maxlength="200" placeholder="Venue / location" aria-label="Venue">
+            <input name="attendance" type="number" min="0" max="1000000" placeholder="Expected attendance" aria-label="Expected attendance">
+            <button class="primary" type="submit">Create event brief</button>
+          </form>
+          <div id="gather-record-status" class="studio-output" aria-live="polite">Loading event records…</div>
+          <div class="studio-head"><h4>Event portfolio</h4><span class="badge" id="gather-event-count">0</span></div>
+          <div id="gather-event-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Run of show</h4></div>
+          <form id="gather-run-form" class="studio-inline-form">
+            <select name="event_id" id="gather-event-select" required aria-label="Event"><option value="">Select event</option></select>
+            <input name="time" type="time" required aria-label="Start time">
+            <input name="title" maxlength="160" required placeholder="Agenda checkpoint" aria-label="Agenda checkpoint">
+            <input name="owner" maxlength="100" placeholder="Responsible owner" aria-label="Owner">
+            <button class="quiet" type="submit">Add checkpoint</button>
+          </form>
+          <div id="gather-run-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Vendor register</h4></div>
+          <form id="gather-vendor-form" class="studio-inline-form">
+            <input name="name" maxlength="160" required placeholder="Vendor / supplier" aria-label="Vendor">
+            <input name="service" maxlength="120" placeholder="Service provided" aria-label="Service">
+            <input name="contact" maxlength="160" placeholder="Business contact" aria-label="Contact">
+            <select name="status" aria-label="Vendor status"><option>prospective</option><option>booked</option><option>confirmed</option><option>completed</option></select>
+            <button class="quiet" type="submit">Add vendor</button>
+          </form>
+          <div id="gather-vendor-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Change log</h4></div>
+          <form id="gather-change-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Change / decision" aria-label="Change title">
+            <input name="impact" maxlength="300" placeholder="Schedule, cost, guest, or vendor impact" aria-label="Change impact">
+            <input name="owner" maxlength="100" placeholder="Decision owner" aria-label="Decision owner">
+            <button class="quiet" type="submit">Record change</button>
+          </form>
+          <div id="gather-change-list" class="studio-pills"></div>
+        </section>`;
+      const status = container.querySelector("#gather-record-status");
+      const eventHost = container.querySelector("#gather-event-list");
+      const runHost = container.querySelector("#gather-run-list");
+      const vendorHost = container.querySelector("#gather-vendor-list");
+      const changeHost = container.querySelector("#gather-change-list");
+      const eventSelect = container.querySelector("#gather-event-select");
+      const count = container.querySelector("#gather-event-count");
+      let events = [], runItems = [], vendors = [], changes = [];
+      const node = (tag, value, className) => {
+        const el = document.createElement(tag);
+        if (value !== undefined) el.textContent = value;
+        if (className) el.className = className;
+        return el;
+      };
+      const refresh = async () => {
+        status.textContent = "Loading events, agenda checkpoints, vendors, and changes…";
+        try {
+          [events, runItems, vendors, changes] = await Promise.all([
+            onListRecords("events"), onListRecords("run_of_show"),
+            onListRecords("vendors"), onListRecords("changes")
+          ]);
+          count.textContent = String(events.length);
+          eventHost.replaceChildren(); runHost.replaceChildren(); vendorHost.replaceChildren(); changeHost.replaceChildren();
+          eventSelect.replaceChildren(node("option", "Select event"));
+          eventSelect.firstChild.value = "";
+          for (const item of events) {
+            const option = node("option", item.title); option.value = item.id; eventSelect.append(option);
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.date || "Date TBD"} · ${item.data?.venue || "Venue TBD"} · ${item.data?.attendance || "Attendance TBD"} expected`, "fine"));
+            const detail = node("p", `Status: ${item.data?.status || "planning"} · ${runItems.filter((entry) => entry.data?.event_id === item.id).length} run-of-show checkpoints`, "fine");
+            card.append(detail);
+            eventHost.append(card);
+          }
+          if (!events.length) eventHost.append(node("p", "No events yet. Create your first event brief above.", "fine"));
+          for (const item of runItems) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.time || "Time TBD"} · ${item.data?.owner || "Unassigned"} · ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.status !== "complete") {
+              const done = node("button", "Mark checkpoint complete", "quiet studio-mini-btn"); done.type = "button";
+              done.addEventListener("click", async () => {
+                done.disabled = true;
+                try {
+                  await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "complete", completed_at: new Date().toISOString() } });
+                  await refresh(); onNotify?.("Checkpoint marked complete.", "success");
+                } catch (error) { onNotify?.(`Could not update checkpoint: ${error.message}`, "error"); done.disabled = false; }
+              });
+              card.append(done);
+            }
+            runHost.append(card);
+          }
+          if (!runItems.length) runHost.append(node("p", "No agenda checkpoints recorded.", "fine"));
+          for (const item of vendors) vendorHost.append(node("article", `${item.title} · ${item.data?.service || "Service TBD"} · ${item.data?.status || "prospective"} · ${item.data?.contact || "No contact"}`, "studio-card"));
+          if (!vendors.length) vendorHost.append(node("p", "No vendors registered.", "fine"));
+          for (const item of changes) changeHost.append(node("article", `${item.title} · ${item.data?.impact || "Impact not recorded"} · Owner: ${item.data?.owner || "Unassigned"}`, "studio-card"));
+          if (!changes.length) changeHost.append(node("p", "No event changes recorded.", "fine"));
+          status.textContent = "Event operations records loaded. Completion reflects manual operator updates.";
+        } catch (error) {
+          status.textContent = `Could not load Gather records: ${error.message}. Check your connection and retry.`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button";
+          retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      container.querySelector("#gather-event-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const attendance = String(values.get("attendance") || "");
+        if (attendance && (!Number.isInteger(Number(attendance)) || Number(attendance) < 0 || Number(attendance) > 1000000)) {
+          onNotify?.("Expected attendance must be a whole number from 0 to 1,000,000.", "error"); return;
+        }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("events", String(values.get("title") || "").trim(), {
+            date: String(values.get("date") || ""), venue: String(values.get("venue") || "").trim(),
+            attendance: attendance ? Number(attendance) : null, status: "planning", checklist_count: 0,
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Event brief saved.", "success");
+        } catch (error) { onNotify?.(`Could not save event: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
       });
+      container.querySelector("#gather-run-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const eventId = String(values.get("event_id") || "");
+        if (!events.some((item) => item.id === eventId)) { onNotify?.("Select a saved event.", "error"); return; }
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("run_of_show", String(values.get("title") || "").trim(), {
+            event_id: eventId, time: String(values.get("time") || ""),
+            owner: String(values.get("owner") || "").trim(), status: "planned",
+            created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Agenda checkpoint saved.", "success");
+        } catch (error) { onNotify?.(`Could not save checkpoint: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#gather-vendor-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("vendors", String(values.get("name") || "").trim(), {
+            service: String(values.get("service") || "").trim(), contact: String(values.get("contact") || "").trim(),
+            status: String(values.get("status") || "prospective"), created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Vendor saved to the register.", "success");
+        } catch (error) { onNotify?.(`Could not save vendor: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      container.querySelector("#gather-change-form")?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget; const values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try {
+          await onCreateRecord("changes", String(values.get("title") || "").trim(), {
+            impact: String(values.get("impact") || "").trim(), owner: String(values.get("owner") || "").trim(),
+            status: "recorded", created_at: new Date().toISOString()
+          });
+          form.reset(); await refresh(); onNotify?.("Event change recorded.", "success");
+        } catch (error) { onNotify?.(`Could not record change: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      refresh();
     }
   },
   "nova-flow": {
