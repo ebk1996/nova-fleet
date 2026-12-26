@@ -242,7 +242,7 @@
       if (total > 20 * 1024 * 1024) { skipped++; continue; }
       try {
         const content = await file.text();
-        if (content.includes("\\u0000")) { skipped++; continue; }
+        if (content.includes("\0")) { skipped++; continue; }
         importedProject.set(path.slice(0, 500), { content, size: file.size });
         added++;
       } catch { skipped++; }
@@ -261,7 +261,7 @@
     const budget = 48000;
     let context = "", used = 0;
     for (const [path, item] of entries) {
-      const block = "\\n\\n--- FILE: " + path + " ---\\n" + item.content;
+      const block = "\n\n--- FILE: " + path + " ---\n" + item.content;
       if (used + block.length > budget) break;
       context += block; used += block.length;
     }
