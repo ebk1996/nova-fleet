@@ -353,7 +353,9 @@
 
   loadLocal();
   showFile(activeFile);
-  setStatus("Not connected", "pending");\n  loadTaskDevices();\n  refreshTasks();
+  setStatus("Not connected", "pending");
+  loadTaskDevices();
+  refreshTasks();
   const restored = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch { return null; } })();
   if (restored?.endpoint) connect();
 })();
