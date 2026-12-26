@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b12">
+<meta name="description" content="Private local AI coding studio with Ollama model switching, an in-browser IDE, and an isolated preview sandbox.">
+<title>AI Studio | Syntax · NOVA</title>
+<link rel="canonical" href="https://code.novacode.win/ai-studio/">
+<link rel="stylesheet" href="/ai-studio/studio.css">
+<script src="/ai-studio/studio.js" defer></script>
+</head>
+<body>
+<div class="studio-shell">
+<header class="studio-topbar">
+  <a class="brand" href="/"><span class="brand-mark">N</span><span><b>Syntax</b><small>NOVA DEVELOPMENT ENVIRONMENT</small></span></a>
+  <nav><a href="/">Overview</a><a class="active" href="/ai-studio/">AI Studio</a><a href="/dashboard/">Workspace</a><a href="https://fleet.novacode.win/dashboard/">NOVA Fleet</a></nav>
+  <span class="local-pill"><i></i> LOCAL-FIRST</span>
+</header>
+<main>
+<section class="intro">
+  <div><p class="eyebrow">SYNTAX / AI STUDIO</p><h1>Build with your own models.</h1><p class="lede">A private AI workbench for coding, prototyping, and experimentation. Connect Ollama on your computer, switch models whenever you want, and keep prompts on your own machine.</p></div>
+  <div class="intro-mark"><span>01</span><b>LOCAL<br>INFERENCE</b><small>YOUR MODEL · YOUR MACHINE</small></div>
+</section>
+<section class="connection panel">
+  <div class="connection-copy"><div class="section-kicker">RUNTIME CONNECTION</div><h2>Connect your local Ollama</h2><p>AI requests go from this browser directly to the local runtime you configure. NOVA does not proxy or host these model requests.</p></div>
+  <div class="connection-controls">
+    <label for="endpoint">Ollama endpoint</label>
+    <div class="endpoint-row"><input id="endpoint" value="http://127.0.0.1:11434" spellcheck="false"><button id="connect" class="primary">Connect</button></div>
+    <div class="runtime-status"><span id="runtime-dot"></span><span id="runtime-label" role="status">Not connected</span><span id="model-count">No models detected</span></div>
+  </div>
+</section>
+<section class="workbench">
+  <aside class="model-rail panel">
+    <div class="section-kicker">MODEL ROUTER</div><h2>Choose a model</h2><p class="muted">Only models installed in your connected Ollama runtime will be enabled.</p>
+    <label for="model-select">Active model</label><select id="model-select" disabled><option>Connect to load models</option></select>
+    <div class="model-list" id="model-list">
+      <div class="model-card"><b>DeepSeek English</b><span>deepseek-english:latest</span></div>
+      <div class="model-card"><b>Hermes 3</b><span>hermes3:3b</span></div>
+      <div class="model-card"><b>Phi-4 Mini</b><span>phi4-mini:latest</span></div>
+      <div class="model-card"><b>Llama 3.2 · 3B</b><span>llama3.2:3b</span></div>
+    </div>
+    <div class="model-note">Model behavior depends on the exact model build and its configuration. “Less restrictive” is not a guarantee of unrestricted output.</div>
+    <div class="privacy-note"><b>Private by design</b><p>Prompts are sent to your configured local Ollama endpoint. Chat history is kept in this page session and is not uploaded to NOVA.</p></div>
+  </aside>
+  <section class="assistant panel">
+    <div class="panel-head"><div><div class="section-kicker">LOCAL AI ASSISTANT</div><h2>Code with NOVA</h2></div><button id="clear-chat" class="quiet">Clear chat</button></div>
+    <div class="prompt-tools">
+      <button data-prompt="Explain the code in the editor. Describe what it does, important functions, and potential issues.">Explain</button>
+      <button data-prompt="Review the code in the editor for correctness, security, maintainability, and performance. Give actionable findings.">Review</button>
+      <button data-prompt="Find likely bugs in the code in the editor. Explain the cause and provide a corrected version.">Debug</button>
+      <button data-prompt="Refactor the code in the editor for clarity and maintainability without changing its behavior.">Refactor</button>
+    </div>
+    <div id="chat-log" class="chat-log" aria-live="polite"><div class="message assistant-message"><b>NOVA / READY</b><p>Connect Ollama, choose an installed model, and ask it to help with your code. Your prompts stay between this browser and your local runtime.</p></div></div>
+    <form id="chat-form" class="chat-form"><textarea id="chat-input" rows="3" placeholder="Ask your local model to build, explain, debug, or review something…" required></textarea><div class="chat-actions"><span id="chat-hint">Connect a local model to begin.</span><button id="send" class="primary" disabled>Send ↗</button></div></form>
+  </section>
+</section>
+<section class="ide panel">
+  <div class="panel-head ide-heading"><div><div class="section-kicker">BROWSER IDE</div><h2>Code workspace</h2><p class="muted">Edit files, preview HTML/CSS/JavaScript, or send the current file to your local model.</p></div><div class="ide-actions"><button id="save-project" class="quiet">Save locally</button><button id="download-project" class="quiet">Download files</button><button id="run-preview" class="primary">Run preview ▶</button></div></div>
+  <div class="ide-grid">
+    <div class="editor-column">
+      <div class="file-tabs"><button class="file-tab active" data-file="html">index.html</button><button class="file-tab" data-file="css">styles.css</button><button class="file-tab" data-file="js">app.js</button><span id="save-state">Local draft</span></div>
+      <textarea id="code-editor" class="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code editor"></textarea>
+      <div class="editor-foot"><span id="file-info">HTML · editable</span><button id="ask-about-file" class="text-action">Ask model about this file ↗</button></div>
+    </div>
+    <div class="preview-column"><div class="preview-head"><b>LIVE PREVIEW</b><span>Isolated sandbox · network disabled</span></div><iframe id="preview" title="Code preview sandbox" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="<html><body style='font:14px system-ui;background:#101827;color:#94a3b8;padding:24px'>Run preview to see your project here.</body></html>"></iframe></div>
+  </div>
+  <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Files are saved in this browser only.</span></div>
+</section>
+<section class="getting-started panel">
+  <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama must be installed and running on each user's own computer. These commands allow this Syntax origin to connect to that local service.</p></div>
+  <div class="setup-grid">
+    <article><span>01</span><b>Open a terminal</b><p>Start Ollama with Syntax permitted as a browser origin.</p></article>
+    <article><span>02</span><b>Install your models</b><p>Use the model tags below. Large models may need more RAM and disk space.</p></article>
+    <article><span>03</span><b>Connect here</b><p>Return to this page and select Connect. The model list is read from your machine.</p></article>
+  </div>
+  <div class="commands"><div><span>Windows PowerShell</span><code>$env:OLLAMA_ORIGINS="https://code.novacode.win"; ollama serve</code></div><div><span>macOS / Linux</span><code>OLLAMA_ORIGINS="https://code.novacode.win" ollama serve</code></div></div>
+  <div class="model-pulls"><b>Optional model downloads</b><code>ollama pull deepseek-english:latest</code><code>ollama pull hermes3:3b</code><code>ollama pull phi4-mini:latest</code><code>ollama pull llama3.2:3b</code></div>
+  <p class="fine">If Ollama is already running as a background service, restart it after setting OLLAMA_ORIGINS. Do not expose port 11434 publicly or forward it from your router. Local model availability and performance depend on each user's hardware.</p>
+</section>
+</main>
+<footer><span>SYNTAX · NOVA FLEET</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
+</div>
+</body>
+</html>
