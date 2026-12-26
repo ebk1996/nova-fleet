@@ -285,7 +285,7 @@ export const APP_STUDIOS = {
             const option = node("option", item.title); option.value = item.id; eventSelect.append(option);
             const card = node("article", undefined, "studio-card");
             card.append(node("strong", item.title), node("p", `${item.data?.date || "Date TBD"} · ${item.data?.venue || "Venue TBD"} · ${item.data?.attendance || "Attendance TBD"} expected`, "fine"));
-            const detail = node("p", `Status: ${item.data?.status || "planning"} · ${item.data?.checklist_count || 0} run-of-show checkpoints`, "fine");
+            const detail = node("p", `Status: ${item.data?.status || "planning"} · ${runItems.filter((entry) => entry.data?.event_id === item.id).length} run-of-show checkpoints`, "fine");
             card.append(detail);
             eventHost.append(card);
           }
