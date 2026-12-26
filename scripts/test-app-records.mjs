@@ -93,6 +93,14 @@ for (const capability of ["invoices", "expenses", "reconciliations", "onCreateRe
 assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"), "Ledger must not imply bank or payment integration.");
 
 
+const orbitStudio = studios.match(/"nova-one": \{([\s\S]*?)\n  \},\n  "nova-code"/);
+assert.ok(orbitStudio, "Orbit must have a dedicated portfolio coordination workspace.");
+for (const capability of ["outcomes", "milestones", "blockers", "onCreateRecord", "onUpdateRecord", "outcome_id", "target_date", "metric", "Open blockers"]) {
+  assert.ok(orbitStudio[1].includes(capability), `Orbit studio must support ${capability}.`);
+}
+assert.ok(orbitStudio[1].includes("no cross-app actions were triggered"), "Orbit must distinguish portfolio records from live cross-app execution.");
+assert.ok(worker.includes('"nova-one": {"outcomes", "milestones", "blockers"}'), "Orbit portfolio record types must remain registered.");
+
 const cloudhavenStudio = studios.match(/"nova-cloud": \{([\s\S]*?)\n  \},\n  "nova-forge"/);
 assert.ok(cloudhavenStudio, "Cloudhaven must have a dedicated cloud operations workspace.");
 for (const capability of ["assets", "maintenance", "renewals", "incidents", "onCreateRecord", "onUpdateRecord", "monthly_cost", "dependencies", "scheduled_for", "expires_on", "severity"]) {

@@ -1556,18 +1556,127 @@ export const APP_STUDIOS = {
     }
   },
   "nova-one": {
-    kicker: "CROSS-APP OVERVIEW & QUICK NAVIGATION",
-    fields: [
-      { name: "source_app", label: "Related App", type: "text", placeholder: "nova-fleet / nova-sweep / nova-book" }
-    ],
-    renderExtra(container) {
+    kicker: "PORTFOLIO OUTCOMES · MILESTONES · CROSS-APP BLOCKERS",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="orbit-portfolio-title">
           <div class="studio-head">
-            <div><p class="eyebrow">ORBIT FLEET HUB</p><h3>Jump Across NOVA Workspaces</h3></div>
-            <a class="button quiet" href="/apps">Browse All 16 Apps</a>
+            <div><p class="eyebrow">ORBIT · PORTFOLIO COORDINATION</p><h3 id="orbit-portfolio-title">Initiative & outcome control room</h3></div>
+            <span class="badge">Persistent portfolio records</span>
           </div>
-        </div>`;
+          <p class="fine">Coordinate cross-app initiatives around measurable outcomes, delivery milestones, and accountable blocker resolution. Updates are entered by workspace users; Orbit does not automatically synchronize other apps or execute work.</p>
+          <div class="studio-head"><h4>Strategic initiatives</h4><span class="badge" id="orbit-outcome-count">0</span></div>
+          <form id="orbit-outcome-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Initiative / outcome title" aria-label="Initiative title">
+            <select name="app" aria-label="Lead NOVA app"><option>Launchpad</option><option>BidWorld</option><option>Ledger</option><option>Cloudhaven</option><option>Syntax</option><option>Gather</option><option>Relay</option><option>Foundry</option><option>Atlas</option><option>Common</option><option>Persona</option><option>Prism</option><option>Orbit</option><option>Sentinel</option><option>Proof</option><option>Obsidian</option></select>
+            <input name="owner" maxlength="120" placeholder="Accountable owner" aria-label="Accountable owner">
+            <input name="target_date" type="date" aria-label="Target date">
+            <input name="metric" maxlength="180" placeholder="Success metric / target" aria-label="Success metric">
+            <button class="primary" type="submit">Create initiative</button>
+          </form>
+          <div id="orbit-outcome-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Delivery milestones</h4></div>
+          <form id="orbit-milestone-form" class="studio-inline-form">
+            <select name="outcome_id" id="orbit-milestone-outcome" required aria-label="Initiative"><option value="">Select initiative</option></select>
+            <input name="title" maxlength="160" required placeholder="Milestone / deliverable" aria-label="Milestone title">
+            <input name="due_date" type="date" aria-label="Due date">
+            <input name="owner" maxlength="120" placeholder="Milestone owner" aria-label="Milestone owner">
+            <button class="quiet" type="submit">Add milestone</button>
+          </form>
+          <div id="orbit-milestone-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Cross-app blockers</h4></div>
+          <form id="orbit-blocker-form" class="studio-inline-form">
+            <select name="outcome_id" id="orbit-blocker-outcome" required aria-label="Initiative"><option value="">Select initiative</option></select>
+            <input name="title" maxlength="160" required placeholder="Blocker / dependency" aria-label="Blocker title">
+            <input name="owner" maxlength="120" placeholder="Resolution owner" aria-label="Resolution owner">
+            <select name="severity" aria-label="Blocker severity"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select>
+            <textarea name="mitigation" maxlength="1200" rows="2" placeholder="Next action / mitigation" aria-label="Mitigation"></textarea>
+            <button class="quiet" type="submit">Log blocker</button>
+          </form>
+          <div id="orbit-blocker-list" class="studio-pills"></div>
+          <div id="orbit-record-status" class="studio-output" aria-live="polite">Loading portfolio records…</div>
+          <p class="fine">Portfolio progress is calculated from saved milestone records. It is not a live status feed from the linked NOVA applications; owners must update records as work changes.</p>
+        </section>`;
+      const status = container.querySelector("#orbit-record-status");
+      const outcomeHost = container.querySelector("#orbit-outcome-list");
+      const milestoneHost = container.querySelector("#orbit-milestone-list");
+      const blockerHost = container.querySelector("#orbit-blocker-list");
+      const count = container.querySelector("#orbit-outcome-count");
+      const milestoneSelect = container.querySelector("#orbit-milestone-outcome");
+      const blockerSelect = container.querySelector("#orbit-blocker-outcome");
+      let outcomes = [], milestones = [], blockers = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading initiatives, milestones, and blockers…";
+        try {
+          [outcomes, milestones, blockers] = await Promise.all([
+            onListRecords("outcomes"), onListRecords("milestones"), onListRecords("blockers")
+          ]);
+          count.textContent = String(outcomes.length);
+          outcomeHost.replaceChildren(); milestoneHost.replaceChildren(); blockerHost.replaceChildren();
+          for (const select of [milestoneSelect, blockerSelect]) {
+            const prior = select.value; select.replaceChildren(node("option", "Select initiative")); select.options[0].value = "";
+            for (const outcome of outcomes) { const option = node("option", outcome.title); option.value = outcome.id; select.append(option); }
+            if (outcomes.some((item) => item.id === prior)) select.value = prior;
+          }
+          for (const outcome of outcomes) {
+            const relatedMilestones = milestones.filter((item) => item.data?.outcome_id === outcome.id);
+            const completed = relatedMilestones.filter((item) => item.data?.status === "complete").length;
+            const relatedBlockers = blockers.filter((item) => item.data?.outcome_id === outcome.id && item.data?.status !== "resolved");
+            const percent = relatedMilestones.length ? Math.round(completed / relatedMilestones.length * 100) : 0;
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", outcome.title), node("p", `${outcome.data?.app || "Unassigned app"} · Owner: ${outcome.data?.owner || "Unassigned"} · Target: ${outcome.data?.target_date || "Not set"} · Success metric: ${outcome.data?.metric || "Not defined"}`, "fine"));
+            card.append(node("p", `Milestones: ${completed}/${relatedMilestones.length} complete (${percent}%) · Open blockers: ${relatedBlockers.length} · Status: ${outcome.data?.status || "active"}`, "fine"));
+            if (outcome.data?.status !== "closed") {
+              const close = node("button", "Close initiative (manual)", "quiet studio-mini-btn"); close.type = "button";
+              close.addEventListener("click", async () => { close.disabled = true; try { await onUpdateRecord(outcome.id, outcome.version, { data: { ...outcome.data, status: "closed", closed_at: new Date().toISOString() } }); await refresh(); onNotify?.("Initiative closed in Orbit; linked app work was not changed.", "success"); } catch (error) { onNotify?.(`Could not update initiative: ${error.message}`, "error"); close.disabled = false; } });
+              card.append(close);
+            }
+            outcomeHost.append(card);
+          }
+          if (!outcomes.length) outcomeHost.append(node("p", "No initiatives yet. Create an outcome to coordinate work across NOVA.", "fine"));
+          for (const item of milestones) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${outcomes.find((x) => x.id === item.data?.outcome_id)?.title || "Initiative not linked"} · Due: ${item.data?.due_date || "Not set"} · Owner: ${item.data?.owner || "Unassigned"} · Status: ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.status !== "complete") {
+              const done = node("button", "Mark complete (manual)", "quiet studio-mini-btn"); done.type = "button";
+              done.addEventListener("click", async () => { done.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "complete", completed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update milestone: ${error.message}`, "error"); done.disabled = false; } });
+              card.append(done);
+            }
+            milestoneHost.append(card);
+          }
+          if (!milestones.length) milestoneHost.append(node("p", "No milestones recorded.", "fine"));
+          for (const item of blockers) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${outcomes.find((x) => x.id === item.data?.outcome_id)?.title || "Initiative not linked"} · ${item.data?.severity || "Unrated"} · Owner: ${item.data?.owner || "Unassigned"} · Status: ${item.data?.status || "open"} · ${item.data?.mitigation || "No mitigation recorded"}`, "fine"));
+            if (item.data?.status !== "resolved") {
+              const resolve = node("button", "Resolve blocker (manual)", "quiet studio-mini-btn"); resolve.type = "button";
+              resolve.addEventListener("click", async () => { resolve.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "resolved", resolved_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update blocker: ${error.message}`, "error"); resolve.disabled = false; } });
+              card.append(resolve);
+            }
+            blockerHost.append(card);
+          }
+          if (!blockers.length) blockerHost.append(node("p", "No blockers logged.", "fine"));
+          status.textContent = "Portfolio records loaded. Completion and blocker states reflect manual updates; no cross-app actions were triggered.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Orbit portfolio records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Orbit portfolio record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#orbit-outcome-form", "outcomes", (v) => ({ title: String(v.get("title") || "").trim(), data: { app: String(v.get("app") || "Launchpad"), owner: String(v.get("owner") || "").trim(), target_date: String(v.get("target_date") || ""), metric: String(v.get("metric") || "").trim(), status: "active" } }));
+      bindCreate("#orbit-milestone-form", "milestones", (v) => ({ title: String(v.get("title") || "").trim(), data: { outcome_id: String(v.get("outcome_id") || ""), due_date: String(v.get("due_date") || ""), owner: String(v.get("owner") || "").trim(), status: "planned" } }));
+      bindCreate("#orbit-blocker-form", "blockers", (v) => ({ title: String(v.get("title") || "").trim(), data: { outcome_id: String(v.get("outcome_id") || ""), owner: String(v.get("owner") || "").trim(), severity: String(v.get("severity") || "Low"), mitigation: String(v.get("mitigation") || "").trim(), status: "open" } }));
+      refresh();
     }
   },
   "nova-code": {
