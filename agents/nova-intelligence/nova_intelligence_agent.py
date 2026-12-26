@@ -26,15 +26,38 @@ def pair(api, code):
     result=request(api,"/pair","POST",{"code":code,"name":platform.node() or "NOVA endpoint","platform":platform.platform()})
     save_state({"token":result["token"],"device_id":result["device_id"],"api":api})
     print("Paired device:",result["device_id"])
+NET_PREVIOUS = None
+NET_PREVIOUS_AT = None
+
 def telemetry():
     if psutil is None: raise RuntimeError("Install psutil first: python -m pip install psutil")
+    global NET_PREVIOUS, NET_PREVIOUS_AT
+    sampled_at = time.time()
+    net = psutil.net_io_counters()
+    sent_total = int(net.bytes_sent)
+    received_total = int(net.bytes_recv)
+    upload_bps = download_bps = 0.0
+    if NET_PREVIOUS is not None and NET_PREVIOUS_AT is not None:
+        elapsed = max(0.2, sampled_at - NET_PREVIOUS_AT)
+        upload_bps = max(0.0, (sent_total - NET_PREVIOUS[0]) / elapsed)
+        download_bps = max(0.0, (received_total - NET_PREVIOUS[1]) / elapsed)
+    NET_PREVIOUS = (sent_total, received_total)
+    NET_PREVIOUS_AT = sampled_at
+    root_path = Path.home().anchor or "/"
+    interfaces = []
+    for name, stats in psutil.net_if_stats().items():
+        interfaces.append({"name": str(name)[:80], "is_up": bool(stats.isup), "speed_mbps": int(stats.speed or 0)})
     return {
         "platform": platform.system(),
         "hostname": platform.node()[:120],
         "cpu_percent": psutil.cpu_percent(interval=0.2),
         "memory_percent": psutil.virtual_memory().percent,
+        "disk_percent": psutil.disk_usage(root_path).percent,
+        "network_upload_bps": upload_bps,
+        "network_download_bps": download_bps,
+        "interfaces": interfaces[:32],
         "process_count": len(psutil.pids()),
-        "sampled_at": int(time.time())
+        "sampled_at": int(sampled_at)
     }
 
 def scan():
