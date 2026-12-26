@@ -243,7 +243,8 @@
       try {
         const content = await file.text();
         if (content.includes("\0")) { skipped++; continue; }
-        importedProject.set(path.slice(0, 500), { content, size: file.size });
+        importedProject.set(key, { content, size: file.size });
+        total = total - (previous?.size || 0) + file.size;
         added++;
       } catch { skipped++; }
     }
