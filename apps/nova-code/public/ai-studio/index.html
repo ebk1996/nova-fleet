@@ -56,7 +56,7 @@
   </section>
 </section>
 <section class="ide panel">
-  <div class="panel-head ide-heading"><div><div class="section-kicker">BROWSER IDE</div><h2>Code workspace</h2><p class="muted">Edit files, preview HTML/CSS/JavaScript, or send the current file to your local model.</p></div><div class="ide-actions"><button id="save-project" class="quiet">Save locally</button><button id="download-project" class="quiet">Download files</button><button id="run-preview" class="primary">Run preview ▶</button></div></div>
+  <div class="panel-head ide-heading"><div><div class="section-kicker">BROWSER IDE</div><h2>Code workspace</h2><p class="muted">Edit files, preview HTML/CSS/JavaScript, or send the current file to your local model.</p></div><div class="ide-actions"><button id="import-files" class="quiet">Import files</button><button id="import-folder" class="quiet">Import folder</button><input id="project-files" type="file" multiple hidden><input id="project-folder" type="file" webkitdirectory multiple hidden><button id="save-project" class="quiet">Save locally</button><button id="download-project" class="quiet">Download files</button><button id="run-preview" class="primary">Run preview ▶</button></div></div>
   <div class="ide-grid">
     <div class="editor-column">
       <div class="file-tabs"><button class="file-tab active" data-file="html">index.html</button><button class="file-tab" data-file="css">styles.css</button><button class="file-tab" data-file="js">app.js</button><span id="save-state">Local draft</span></div>
@@ -65,7 +65,8 @@
     </div>
     <div class="preview-column"><div class="preview-head"><b>LIVE PREVIEW</b><span>Isolated sandbox · network disabled</span></div><iframe id="preview" title="Code preview sandbox" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="<html><body style='font:14px system-ui;background:#101827;color:#94a3b8;padding:24px'>Run preview to see your project here.</body></html>"></iframe></div>
   </div>
-  <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Files are saved in this browser only.</span></div>
+  <section class="project-import panel"><div class="panel-head"><div><div class="section-kicker">PROJECT CONTEXT</div><h2>Imported project files</h2><p class="muted">Import source files or a directory to give your local model real project context. Files stay in this browser session and are sent only to your configured Ollama runtime when you ask for analysis.</p></div><div class="ide-actions"><button id="analyze-project" class="primary" disabled>Analyze project ↗</button><button id="clear-project" class="quiet">Clear</button></div></div><div id="project-import-status" class="muted" role="status">No project imported yet.</div><div id="project-file-list" class="project-file-list"></div></section>
+  <div class="sandbox-foot"><span><i></i> Preview runs in a sandboxed iframe with network access blocked.</span><span>Starter files save locally; imported files remain session-only for now.</span></div>
 </section>
 <section class="getting-started panel">
   <div><div class="section-kicker">FIRST-TIME SETUP</div><h2>Connect Ollama in three steps</h2><p class="muted">Ollama must be installed and running on each user's own computer. These commands allow this Syntax origin to connect to that local service.</p></div>
@@ -79,7 +80,7 @@
   <p class="fine">If Ollama is already running as a background service, restart it after setting OLLAMA_ORIGINS. Do not expose port 11434 publicly or forward it from your router. Local model availability and performance depend on each user's hardware.</p>
 </section>
 </main>
-<footer><span>SYNTAX · NOVA FLEET</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
+<footer><span>SYNTAX · NOVA</span><span>Local inference · Local drafts · Isolated preview</span><a href="/">Back to Syntax ↗</a></footer>
 </div>
 </body>
 </html>
