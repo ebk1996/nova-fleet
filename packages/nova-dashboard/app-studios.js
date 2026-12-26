@@ -1087,20 +1087,123 @@ export const APP_STUDIOS = {
     }
   },
   "nova-identity": {
-    kicker: "ROLE ACCESS REVIEWS & PERMISSION AUDITS",
-    fields: [
-      { name: "principal_role", label: "User / Role", type: "text", placeholder: "ops-contractor" },
-      { name: "access_level", label: "Access Scope", type: "select", options: ["Read-Only", "Editor", "Admin", "Needs Review"] }
-    ],
-    renderExtra(container, { entries }) {
-      const reviewNeeded = entries.filter((x) => x.meta?.access_level === "Needs Review" || x.status === "open").length;
+    kicker: "ACCESS REQUESTS · PERIODIC REVIEWS · EXCEPTION GOVERNANCE",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="persona-access-title">
           <div class="studio-head">
-            <div><p class="eyebrow">PERSONA ACCESS AUDIT</p><h3>Access Review Queue</h3></div>
-            <span class="badge">${reviewNeeded} pending review</span>
+            <div><p class="eyebrow">PERSONA · IDENTITY GOVERNANCE</p><h3 id="persona-access-title">Access governance desk</h3></div>
+            <span class="badge">Persistent control records</span>
           </div>
-        </div>`;
+          <p class="fine">Coordinate access requests, periodic entitlement reviews, and time-bounded exceptions. Store only account references and access metadata—never passwords, tokens, recovery codes, or private keys.</p>
+          <div class="studio-head"><h4>Access request queue</h4><span class="badge" id="persona-request-count">0</span></div>
+          <form id="persona-request-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Request title / account reference" aria-label="Request title">
+            <input name="system" maxlength="120" required placeholder="Application / system" aria-label="System">
+            <input name="requested_role" maxlength="120" required placeholder="Requested role / permission" aria-label="Requested role">
+            <input name="requester" maxlength="120" placeholder="Requester / sponsor" aria-label="Requester">
+            <input name="expires_on" type="date" aria-label="Requested end date">
+            <textarea name="justification" maxlength="1200" rows="2" placeholder="Business justification" aria-label="Business justification"></textarea>
+            <button class="primary" type="submit">Submit access request</button>
+          </form>
+          <div id="persona-request-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Periodic access reviews</h4></div>
+          <form id="persona-review-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Review / account or group" aria-label="Review title">
+            <input name="reviewer" maxlength="120" required placeholder="Reviewer" aria-label="Reviewer">
+            <input name="system" maxlength="120" placeholder="Application / system" aria-label="Review system">
+            <input name="reviewed_on" type="date" aria-label="Review date">
+            <select name="decision" aria-label="Review decision"><option>Pending</option><option>Retain</option><option>Modify</option><option>Revoke</option></select>
+            <input name="evidence_ref" maxlength="240" placeholder="Evidence / ticket reference" aria-label="Evidence reference">
+            <button class="quiet" type="submit">Record access review</button>
+          </form>
+          <div id="persona-review-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Time-bounded access exceptions</h4></div>
+          <form id="persona-exception-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Exception / account reference" aria-label="Exception title">
+            <input name="system" maxlength="120" required placeholder="Application / system" aria-label="Exception system">
+            <input name="risk" maxlength="300" required placeholder="Risk accepted" aria-label="Risk">
+            <input name="expires_on" type="date" required aria-label="Exception expiry">
+            <input name="approver" maxlength="120" placeholder="Approver" aria-label="Approver">
+            <textarea name="controls" maxlength="1200" rows="2" placeholder="Compensating controls / monitoring" aria-label="Compensating controls"></textarea>
+            <button class="quiet" type="submit">Register exception</button>
+          </form>
+          <div id="persona-exception-list" class="studio-pills"></div>
+          <div id="persona-record-status" class="studio-output" aria-live="polite">Loading identity governance records…</div>
+          <p class="fine">Approvals and review decisions are recorded attestations only. Persona does not provision, change, or revoke access in connected systems; integrate an identity provider before representing actions as executed.</p>
+        </section>`;
+      const status = container.querySelector("#persona-record-status");
+      const requestHost = container.querySelector("#persona-request-list");
+      const reviewHost = container.querySelector("#persona-review-list");
+      const exceptionHost = container.querySelector("#persona-exception-list");
+      const count = container.querySelector("#persona-request-count");
+      let requests = [], reviews = [], exceptions = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading access requests, reviews, and exceptions…";
+        try {
+          [requests, reviews, exceptions] = await Promise.all([
+            onListRecords("access_requests"), onListRecords("access_reviews"), onListRecords("exceptions")
+          ]);
+          count.textContent = String(requests.filter((item) => item.data?.status === "pending").length);
+          requestHost.replaceChildren(); reviewHost.replaceChildren(); exceptionHost.replaceChildren();
+          for (const item of requests) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.system || "System not set"} · Role: ${item.data?.requested_role || "Unspecified"} · Requester: ${item.data?.requester || "Unassigned"} · Expires: ${item.data?.expires_on || "Not set"} · Status: ${item.data?.status || "pending"} · ${item.data?.justification || "No justification"}`, "fine"));
+            if (item.data?.status === "pending") {
+              for (const decision of ["Approved", "Rejected"]) {
+                const btn = node("button", decision, "quiet studio-mini-btn"); btn.type = "button";
+                btn.addEventListener("click", async () => { btn.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: decision.toLowerCase(), decided_at: new Date().toISOString() } }); await refresh(); onNotify?.(`Request marked ${decision.toLowerCase()} in Persona; no system access was changed.`, "success"); } catch (error) { onNotify?.(`Could not update request: ${error.message}`, "error"); btn.disabled = false; } });
+                card.append(btn);
+              }
+            }
+            requestHost.append(card);
+          }
+          if (!requests.length) requestHost.append(node("p", "No access requests recorded.", "fine"));
+          for (const item of reviews) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.system || "System not set"} · Reviewer: ${item.data?.reviewer || "Unassigned"} · Reviewed: ${item.data?.reviewed_on || "Date not set"} · Decision: ${item.data?.decision || "Pending"} · Evidence: ${item.data?.evidence_ref || "Not linked"}`, "fine"));
+            if (item.data?.decision === "Pending") {
+              for (const decision of ["Retain", "Modify", "Revoke"]) {
+                const btn = node("button", decision, "quiet studio-mini-btn"); btn.type = "button";
+                btn.addEventListener("click", async () => { btn.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, decision, decided_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update review: ${error.message}`, "error"); btn.disabled = false; } });
+                card.append(btn);
+              }
+            }
+            reviewHost.append(card);
+          }
+          if (!reviews.length) reviewHost.append(node("p", "No periodic reviews recorded.", "fine"));
+          for (const item of exceptions) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.system || "System not set"} · Risk: ${item.data?.risk || "Not stated"} · Approver: ${item.data?.approver || "Unassigned"} · Expires: ${item.data?.expires_on || "Not set"} · Status: ${item.data?.status || "active"} · Controls: ${item.data?.controls || "None recorded"}`, "fine"));
+            if (item.data?.status === "active") {
+              const close = node("button", "Close exception (manual)", "quiet studio-mini-btn"); close.type = "button";
+              close.addEventListener("click", async () => { close.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "closed", closed_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not close exception: ${error.message}`, "error"); close.disabled = false; } });
+              card.append(close);
+            }
+            exceptionHost.append(card);
+          }
+          if (!exceptions.length) exceptionHost.append(node("p", "No access exceptions recorded.", "fine"));
+          status.textContent = "Identity governance records loaded. Decisions are manual attestations; no accounts or permissions were provisioned or changed.";
+          status.className = "studio-output";
+        } catch (error) {
+          status.textContent = `Could not load Persona records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
+        }
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Persona governance record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
+      });
+      bindCreate("#persona-request-form", "access_requests", (v) => ({ title: String(v.get("title") || "").trim(), data: { system: String(v.get("system") || "").trim(), requested_role: String(v.get("requested_role") || "").trim(), requester: String(v.get("requester") || "").trim(), expires_on: String(v.get("expires_on") || ""), justification: String(v.get("justification") || "").trim(), status: "pending" } }));
+      bindCreate("#persona-review-form", "access_reviews", (v) => ({ title: String(v.get("title") || "").trim(), data: { reviewer: String(v.get("reviewer") || "").trim(), system: String(v.get("system") || "").trim(), reviewed_on: String(v.get("reviewed_on") || ""), decision: String(v.get("decision") || "Pending"), evidence_ref: String(v.get("evidence_ref") || "").trim() } }));
+      bindCreate("#persona-exception-form", "exceptions", (v) => ({ title: String(v.get("title") || "").trim(), data: { system: String(v.get("system") || "").trim(), risk: String(v.get("risk") || "").trim(), expires_on: String(v.get("expires_on") || ""), approver: String(v.get("approver") || "").trim(), controls: String(v.get("controls") || "").trim(), status: "active" } }));
+      refresh();
     }
   },
   "bidworld-nexus": {
