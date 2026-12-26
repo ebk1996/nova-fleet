@@ -1,83 +1,119 @@
 // packages/nova-dashboard/app-studios.js
 export const APP_STUDIOS = {
   "nova-fleet": {
-    kicker: "BROWSER REQUEST DIAGNOSTICS · LIMITED",
-    fields: [
-      { name: "target_url", label: "Target URL", type: "url", placeholder: "https://example.com", required: true },
-      { name: "check_type", label: "Check Focus", type: "select", options: ["Browser Request Diagnostic (limited)"] }
-    ],
-    renderExtra(container, { entries, onAddEntry, onNotify }) {
+    kicker: "FLEET INVENTORY · INCIDENT COMMAND · CHANGE CONTROL",
+    fields: [],
+    renderExtra(container, { onListRecords, onCreateRecord, onUpdateRecord, onNotify }) {
       container.innerHTML = `
-        <div class="studio-card">
+        <section class="studio-card" aria-labelledby="launchpad-ops-title">
           <div class="studio-head">
-            <div><p class="eyebrow">LAUNCHPAD · BROWSER DIAGNOSTIC</p><h3>Browser Request Check</h3></div>
-            <span class="badge">Limited · Not uptime monitoring</span>
+            <div><p class="eyebrow">LAUNCHPAD · FLEET OPERATIONS</p><h3 id="launchpad-ops-title">Operations command center</h3></div>
+            <span class="badge">Persistent operations records</span>
           </div>
-          <form id="proof-probe-form" class="studio-inline-form">
-            <input id="proof-url-input" type="url" required placeholder="https://your-authorized-site.com" aria-label="Website URL to check">
-            <button class="primary" type="submit">Run Browser Check</button>
+          <p class="fine">Maintain a service inventory, coordinate operational incidents, and govern planned changes across the NOVA Fleet. This workspace does not automatically inspect deployments or collect live telemetry.</p>
+          <div class="studio-head"><h4>Service inventory</h4><span class="badge" id="launchpad-service-count">0 services</span></div>
+          <form id="launchpad-service-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Service / application name" aria-label="Service name">
+            <input name="owner" maxlength="120" placeholder="Service owner" aria-label="Service owner">
+            <select name="criticality" aria-label="Criticality"><option>Standard</option><option>High</option><option>Critical</option></select>
+            <select name="environment" aria-label="Environment"><option>Production</option><option>Staging</option><option>Development</option><option>Other</option></select>
+            <input name="endpoint" maxlength="240" placeholder="Dashboard / service URL" aria-label="Service URL">
+            <button class="primary" type="submit">Register service</button>
           </form>
-          <div id="proof-probe-result" class="studio-output" aria-live="polite">Checks whether this browser can initiate a request. It cannot verify HTTP status, response headers, SEO, or certificate validity.</div>
-        </div>`;
-      container.querySelector("#proof-probe-form")?.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const rawUrl = container.querySelector("#proof-url-input").value.trim();
-        const out = container.querySelector("#proof-probe-result");
-        let target;
+          <div id="launchpad-service-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Incident command</h4><span class="badge" id="launchpad-incident-count">0 active</span></div>
+          <form id="launchpad-incident-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Incident summary" aria-label="Incident summary">
+            <input name="service" maxlength="160" required placeholder="Affected service" aria-label="Affected service">
+            <select name="severity" aria-label="Severity"><option>SEV-3</option><option>SEV-2</option><option>SEV-1</option><option>SEV-4</option></select>
+            <input name="owner" maxlength="120" placeholder="Incident lead" aria-label="Incident lead">
+            <textarea name="impact" maxlength="1200" rows="2" placeholder="Customer / operational impact" aria-label="Impact"></textarea>
+            <button class="quiet" type="submit">Open incident record</button>
+          </form>
+          <div id="launchpad-incident-list" class="studio-pills"></div>
+          <div class="studio-head"><h4>Change calendar</h4></div>
+          <form id="launchpad-change-form" class="studio-inline-form">
+            <input name="title" maxlength="160" required placeholder="Change / release summary" aria-label="Change summary">
+            <input name="service" maxlength="160" required placeholder="Affected service" aria-label="Change service">
+            <input name="owner" maxlength="120" placeholder="Change owner" aria-label="Change owner">
+            <input name="scheduled_for" type="datetime-local" aria-label="Scheduled date and time">
+            <textarea name="risk" maxlength="1000" rows="2" placeholder="Risk / expected impact" aria-label="Change risk"></textarea>
+            <textarea name="rollback" maxlength="1000" rows="2" placeholder="Rollback plan" aria-label="Rollback plan"></textarea>
+            <button class="quiet" type="submit">Schedule change record</button>
+          </form>
+          <div id="launchpad-change-list" class="studio-pills"></div>
+          <div id="launchpad-record-status" class="studio-output" aria-live="polite">Loading fleet operations…</div>
+          <p class="fine">Service health, incident severity, and change execution are operator-entered. Registering a change does not deploy code; closing an incident does not independently verify recovery.</p>
+        </section>`;
+      const status = container.querySelector("#launchpad-record-status");
+      const serviceHost = container.querySelector("#launchpad-service-list");
+      const incidentHost = container.querySelector("#launchpad-incident-list");
+      const changeHost = container.querySelector("#launchpad-change-list");
+      const serviceCount = container.querySelector("#launchpad-service-count");
+      const incidentCount = container.querySelector("#launchpad-incident-count");
+      let services = [], incidents = [], changes = [];
+      const node = (tag, value, className) => { const el = document.createElement(tag); if (value !== undefined) el.textContent = value; if (className) el.className = className; return el; };
+      const refresh = async () => {
+        status.textContent = "Loading service inventory, incidents, and changes…";
         try {
-          target = new URL(rawUrl);
-          if (!["http:", "https:"].includes(target.protocol) || target.username || target.password) {
-            throw new Error("Use an HTTP or HTTPS URL without embedded credentials.");
+          [services, incidents, changes] = await Promise.all([
+            onListRecords("services"), onListRecords("incidents"), onListRecords("changes")
+          ]);
+          serviceCount.textContent = `${services.length} services`;
+          incidentCount.textContent = `${incidents.filter((item) => item.data?.status !== "resolved" && item.data?.status !== "closed").length} active`;
+          serviceHost.replaceChildren(); incidentHost.replaceChildren(); changeHost.replaceChildren();
+          for (const item of services) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.criticality || "Standard"} · ${item.data?.environment || "Environment not set"} · Owner: ${item.data?.owner || "Unassigned"} · Endpoint: ${item.data?.endpoint || "Not linked"}`, "fine"));
+            serviceHost.append(card);
           }
+          if (!services.length) serviceHost.append(node("p", "No services registered.", "fine"));
+          for (const item of incidents) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `${item.data?.severity || "Unrated"} · Service: ${item.data?.service || "Unspecified"} · Lead: ${item.data?.owner || "Unassigned"} · Status: ${item.data?.status || "open"}`, "fine"));
+            if (item.data?.impact) card.append(node("p", item.data.impact, "fine"));
+            if (item.data?.status !== "resolved" && item.data?.status !== "closed") {
+              const resolve = node("button", "Mark resolved (manual)", "quiet studio-mini-btn"); resolve.type = "button";
+              resolve.addEventListener("click", async () => { resolve.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: "resolved", resolved_at: new Date().toISOString() } }); await refresh(); onNotify?.("Incident marked resolved in Launchpad; recovery was not independently verified.", "success"); } catch (error) { onNotify?.(`Could not update incident: ${error.message}`, "error"); resolve.disabled = false; } });
+              card.append(resolve);
+            }
+            incidentHost.append(card);
+          }
+          if (!incidents.length) incidentHost.append(node("p", "No incident records.", "fine"));
+          for (const item of changes) {
+            const card = node("article", undefined, "studio-card");
+            card.append(node("strong", item.title), node("p", `Service: ${item.data?.service || "Unspecified"} · Owner: ${item.data?.owner || "Unassigned"} · Scheduled: ${item.data?.scheduled_for || "Not set"} · Status: ${item.data?.status || "planned"}`, "fine"));
+            if (item.data?.risk) card.append(node("p", `Risk: ${item.data.risk}`, "fine"));
+            if (item.data?.rollback) card.append(node("p", `Rollback: ${item.data.rollback}`, "fine"));
+            if (item.data?.status !== "completed" && item.data?.status !== "cancelled") {
+              for (const [label, next] of [["Mark completed", "completed"], ["Cancel", "cancelled"]]) {
+                const action = node("button", label, "quiet studio-mini-btn"); action.type = "button";
+                action.addEventListener("click", async () => { action.disabled = true; try { await onUpdateRecord(item.id, item.version, { data: { ...item.data, status: next, updated_at: new Date().toISOString() } }); await refresh(); } catch (error) { onNotify?.(`Could not update change: ${error.message}`, "error"); action.disabled = false; } });
+                card.append(action);
+              }
+            }
+            changeHost.append(card);
+          }
+          if (!changes.length) changeHost.append(node("p", "No planned changes.", "fine"));
+          status.textContent = "Fleet records loaded. Status is manually maintained; no live provider telemetry or deployment action was performed.";
+          status.className = "studio-output";
         } catch (error) {
-          out.textContent = error.message || "Enter a valid HTTP or HTTPS URL.";
-          out.className = "studio-output err";
-          return;
+          status.textContent = `Could not load Launchpad records: ${error.message}`;
+          status.className = "studio-output err";
+          const retry = node("button", "Retry loading", "quiet studio-mini-btn"); retry.type = "button"; retry.addEventListener("click", refresh); status.append(" ", retry);
         }
-
-        const started = performance.now();
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 10000);
-        out.textContent = `Requesting ${target.origin}…`;
-        out.className = "studio-output";
-        let outcome = "request_completed_response_opaque";
-        let summary = "The browser completed the request, but no HTTP status or response headers are available in this cross-origin check.";
-        try {
-          await fetch(target.href, { mode: "no-cors", cache: "no-store", signal: controller.signal });
-        } catch (error) {
-          outcome = error.name === "AbortError" ? "request_timed_out" : "request_failed_or_blocked";
-          summary = error.name === "AbortError"
-            ? "The browser request timed out after 10 seconds. This does not identify the underlying cause."
-            : "The browser could not complete the request. DNS, network, TLS, or browser policy may be responsible; this check cannot distinguish them.";
-        } finally {
-          clearTimeout(timeout);
-        }
-        const ms = Math.round(performance.now() - started);
-        const checkedAt = new Date().toISOString();
-        const display = document.createElement("div");
-        const heading = document.createElement("strong");
-        heading.textContent = target.origin;
-        const detail = document.createElement("p");
-        detail.textContent = `${summary} Elapsed browser time: ${ms} ms.`;
-        display.append(heading, detail);
-        const save = document.createElement("button");
-        save.type = "button";
-        save.className = "quiet studio-mini-btn";
-        save.textContent = "Save diagnostic record";
-        display.append(save);
-        out.replaceChildren(display);
-        out.className = outcome === "request_completed_response_opaque" ? "studio-output" : "studio-output err";
-        save.addEventListener("click", async () => {
-          await onAddEntry({
-            area: entries[0]?.area || "Portfolio Checks",
-            title: `Browser request diagnostic: ${target.hostname} (${ms} ms)`,
-            details: `${summary}\nElapsed browser time: ${ms} ms.\nLimitations: no HTTP status, response headers, uptime guarantee, SEO inspection, or certificate validation was performed.`,
-            status: "open",
-            meta: { url: target.href, outcome, elapsed_ms: ms, checked_at: checkedAt, check_mode: "browser_no_cors" }
-          });
-          onNotify?.("Limited browser diagnostic saved. It is not a verified uptime or security result.", "success");
-        });
+      };
+      const bindCreate = (formId, type, build) => container.querySelector(formId)?.addEventListener("submit", async (event) => {
+        event.preventDefault(); const form = event.currentTarget, values = new FormData(form);
+        const button = form.querySelector("button[type=submit]"); button.disabled = true;
+        try { const record = build(values); await onCreateRecord(type, record.title, record.data); form.reset(); await refresh(); onNotify?.("Launchpad operations record saved.", "success"); }
+        catch (error) { onNotify?.(`Could not save record: ${error.message}`, "error"); }
+        finally { button.disabled = false; }
       });
+      bindCreate("#launchpad-service-form", "services", (v) => ({ title: String(v.get("title") || "").trim(), data: { owner: String(v.get("owner") || "").trim(), criticality: String(v.get("criticality") || "Standard"), environment: String(v.get("environment") || "Production"), endpoint: String(v.get("endpoint") || "").trim() } }));
+      bindCreate("#launchpad-incident-form", "incidents", (v) => ({ title: String(v.get("title") || "").trim(), data: { service: String(v.get("service") || "").trim(), severity: String(v.get("severity") || "SEV-3"), owner: String(v.get("owner") || "").trim(), impact: String(v.get("impact") || "").trim(), status: "open" } }));
+      bindCreate("#launchpad-change-form", "changes", (v) => ({ title: String(v.get("title") || "").trim(), data: { service: String(v.get("service") || "").trim(), owner: String(v.get("owner") || "").trim(), scheduled_for: String(v.get("scheduled_for") || ""), risk: String(v.get("risk") || "").trim(), rollback: String(v.get("rollback") || "").trim(), status: "planned" } }));
+      refresh();
     }
   },
   "nova-test": {
