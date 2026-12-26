@@ -96,7 +96,7 @@ assert.ok(ledgerStudio[1].includes("no payments or bank matching were performed"
 const launchpadStudio = studios.match(/"nova-fleet": \{([\s\S]*?)\n  \},\n  "nova-test"/);
 assert.ok(launchpadStudio, "Launchpad must have a dedicated fleet operations command center.");
 for (const capability of ["services", "incidents", "changes", "onCreateRecord", "onUpdateRecord", "criticality", "severity", "rollback", "scheduled_for"]) {
-  assert.ok(launchpadStudio[1].includes(capability), \`Launchpad studio must support \${capability}.\`);
+  assert.ok(launchpadStudio[1].includes(capability), `Launchpad studio must support ${capability}.`);
 }
 assert.ok(launchpadStudio[1].includes("no live provider telemetry or deployment action was performed"), "Launchpad must distinguish manual operations records from live telemetry or deployments.");
 assert.ok(worker.includes('"nova-fleet": {"services", "incidents", "changes"}'), "Launchpad record types must remain registered.");
